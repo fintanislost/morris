@@ -1,0 +1,248 @@
+import { db } from "@/lib/db";
+import {
+  item,
+  sentimentEntry,
+  storageLocation,
+  ITEM_TYPE_LABELS,
+  type ItemType,
+} from "@/lib/db/schema";
+import { eq, and, like, or } from "drizzle-orm";
+import { normalizeSentiment } from "@/lib/validations/sentiment";
+
+const DEFAULT_USER_ID = "user_default";
+
+export type MatchReason = {
+  type: "name" | "brand" | "product_line" | "sentiment" | "location" | "tag" | "color";
+  field: string;
+  value: string;
+};
+
+export type SearchResult = {
+  id: string;
+  itemType: string;
+  itemTypeLabel: string;
+  name: string;
+  brand: string | null;
+  thumbnailUrl: string | null;
+  location: string | null;
+  matchReasons: MatchReason[];
+};
+
+export function search(query: string): SearchResult[] {
+  if (!query.trim()) return [];
+
+  const normalizedQuery = query.toLowerCase().trim();
+  const pattern = `%${normalizedQuery}%`;
+
+  // 1. Find items matching by name, brand, or product line
+  const directMatches = db
+    .select()
+    .from(item)
+    .where(
+      and(
+        eq(item.userId, DEFAULT_USER_ID),
+        eq(item.isArchived, false),
+        or(
+          like(item.name, pattern),
+          like(item.brand, pattern),
+          like(item.productLine, pattern),
+        ),
+      ),
+    )
+    .all();
+
+  // 2. Find items matching by sentiment text
+  const sentimentMatches = db
+    .select({
+      itemId: sentimentEntry.itemId,
+      textOriginal: sentimentEntry.textOriginal,
+      textNormalized: sentimentEntry.textNormalized,
+    })
+    .from(sentimentEntry)
+    .where(like(sentimentEntry.textNormalized, pattern))
+    .all();
+
+  const sentimentItemIds = new Set(sentimentMatches.map((s) => s.itemId));
+
+  // Fetch items for sentiment matches that weren't in direct matches
+  const directMatchIds = new Set(directMatches.map((i) => i.id));
+  const additionalIds = [...sentimentItemIds].filter(
+    (id) => !directMatchIds.has(id),
+  );
+
+  const sentimentItems =
+    additionalIds.length > 0
+      ? additionalIds
+          .map((id) =>
+            db
+              .select()
+              .from(item)
+              .where(
+                and(
+                  eq(item.id, id),
+                  eq(item.userId, DEFAULT_USER_ID),
+                  eq(item.isArchived, false),
+                ),
+              )
+              .get(),
+          )
+          .filter(Boolean)
+      : [];
+
+  // 3. Find items by location name
+  const locationMatches = db
+    .select({
+      locationId: storageLocation.id,
+      locationName: storageLocation.name,
+    })
+    .from(storageLocation)
+    .where(
+      and(
+        eq(storageLocation.userId, DEFAULT_USER_ID),
+        like(storageLocation.name, pattern),
+      ),
+    )
+    .all();
+
+  const locationItemMap = new Map<string, string>();
+  for (const loc of locationMatches) {
+    locationItemMap.set(loc.locationId, loc.locationName);
+  }
+
+  const locationItems =
+    locationMatches.length > 0
+      ? db
+          .select()
+          .from(item)
+          .where(
+            and(
+              eq(item.userId, DEFAULT_USER_ID),
+              eq(item.isArchived, false),
+              or(
+                ...locationMatches.map((l) =>
+                  eq(item.storageLocationId, l.locationId),
+                ),
+              ),
+            ),
+          )
+          .all()
+          .filter((i) => !directMatchIds.has(i.id) && !sentimentItemIds.has(i.id))
+      : [];
+
+  // Build results with match reasons
+  const allItems = [...directMatches, ...sentimentItems, ...locationItems] as NonNullable<typeof directMatches[number]>[];
+  const seen = new Set<string>();
+  const results: SearchResult[] = [];
+
+  for (const row of allItems) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+
+    const matchReasons: MatchReason[] = [];
+
+    // Check what matched
+    if (row.name.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({ type: "name", field: "Name", value: row.name });
+    }
+    if (row.brand?.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({
+        type: "brand",
+        field: "Brand",
+        value: row.brand,
+      });
+    }
+    if (row.productLine?.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({
+        type: "product_line",
+        field: "Product Line",
+        value: row.productLine,
+      });
+    }
+
+    // Sentiment matches
+    const sentimentsForItem = sentimentMatches.filter(
+      (s) => s.itemId === row.id,
+    );
+    for (const s of sentimentsForItem) {
+      matchReasons.push({
+        type: "sentiment",
+        field: "Sentiment",
+        value: s.textOriginal,
+      });
+    }
+
+    // Location match
+    if (
+      row.storageLocationId &&
+      locationItemMap.has(row.storageLocationId)
+    ) {
+      matchReasons.push({
+        type: "location",
+        field: "Location",
+        value: locationItemMap.get(row.storageLocationId)!,
+      });
+    }
+
+    // Tag matches
+    const tags = [
+      ...(JSON.parse(row.themeTags || "[]") as string[]),
+      ...(JSON.parse(row.occasionTags || "[]") as string[]),
+      ...(JSON.parse(row.cardFormatTags || "[]") as string[]),
+    ];
+    for (const tag of tags) {
+      if (tag.toLowerCase().includes(normalizedQuery)) {
+        matchReasons.push({ type: "tag", field: "Tag", value: tag });
+      }
+    }
+
+    // Color match
+    if (row.colorFamily?.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({
+        type: "color",
+        field: "Color Family",
+        value: row.colorFamily,
+      });
+    }
+    if (row.colorName?.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({
+        type: "color",
+        field: "Color",
+        value: row.colorName,
+      });
+    }
+
+    // Get location name
+    let locationName: string | null = null;
+    if (row.storageLocationId) {
+      const loc = db
+        .select({ name: storageLocation.name })
+        .from(storageLocation)
+        .where(eq(storageLocation.id, row.storageLocationId))
+        .get();
+      locationName = loc?.name ?? null;
+    }
+
+    results.push({
+      id: row.id,
+      itemType: row.itemType,
+      itemTypeLabel:
+        ITEM_TYPE_LABELS[row.itemType as ItemType] ?? row.itemType,
+      name: row.name,
+      brand: row.brand,
+      thumbnailUrl: row.primaryImageUrl,
+      location: locationName,
+      matchReasons,
+    });
+  }
+
+  // Sort: sentiment matches first (most specific), then by match count
+  results.sort((a, b) => {
+    const aHasSentiment = a.matchReasons.some((r) => r.type === "sentiment");
+    const bHasSentiment = b.matchReasons.some((r) => r.type === "sentiment");
+    if (aHasSentiment && !bHasSentiment) return -1;
+    if (!aHasSentiment && bHasSentiment) return 1;
+    return b.matchReasons.length - a.matchReasons.length;
+  });
+
+  return results;
+}

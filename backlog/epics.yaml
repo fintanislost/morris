@@ -1,0 +1,75 @@
+project: Morris
+version: 0.1.0
+epics:
+- id: E1
+  name: Foundation
+  priority: P0
+  outcome: Scaffold app, schema, validation, tests, and navigation.
+  stories:
+  - Set up app shell, route layout, and design tokens.
+  - Create database schema and migrations.
+  - Add type-safe validation and API error handling.
+  - Create demo seed data for card-making items.
+- id: E2
+  name: Item Catalog
+  priority: P0
+  outcome: Users can manage card-making stash items.
+  stories:
+  - Create item CRUD for all MVP item types.
+  - Implement quick add and full edit forms.
+  - Implement item list with filters and archive state.
+  - Support image upload and location assignment.
+- id: E3
+  name: Sentiment Search
+  priority: P0
+  outcome: Users can find items by phrase text.
+  stories:
+  - Add sentiment entries to items.
+  - Index sentiments for search.
+  - Rank exact matches above fuzzy matches.
+  - Show match reasons in search results.
+- id: E4
+  name: Relationships and Locations
+  priority: P0
+  outcome: Users can see where items are and what coordinates with what.
+  stories:
+  - Create nested locations.
+  - Link coordinating products.
+  - Render related items on detail pages.
+  - Browse items by location.
+- id: E5
+  name: Project Planning
+  priority: P0
+  outcome: Users can plan a project using stash items.
+  stories:
+  - Create project CRUD.
+  - Attach items with role and quantity.
+  - Compute available, reserved, and missing.
+  - Generate shopping list from gaps.
+- id: E6
+  name: Shopping Mode
+  priority: P0
+  outcome: Users can avoid duplicates in-store.
+  stories:
+  - Implement mobile-friendly shopping search.
+  - Support barcode/SKU/name checking.
+  - Surface exact and likely duplicate matches.
+  - Show location and availability.
+- id: E7
+  name: Import and Export
+  priority: P0
+  outcome: Users can get in and out of the system easily.
+  stories:
+  - Add CSV import with field mapping.
+  - Show row-level import errors.
+  - Export items as CSV.
+  - Export full data as JSON.
+- id: E8
+  name: Post-launch Enhancements
+  priority: P1
+  outcome: Improve utility without breaking focus.
+  stories:
+  - Add sentiment OCR assist.
+  - Add location labels or QR helpers.
+  - Add better duplicate matching.
+  - Add project templates.

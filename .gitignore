@@ -1,0 +1,64 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+.pnp.cjs
+
+# next.js
+.next/
+out/
+
+# build
+dist/
+build/
+
+# env
+.env
+.env*.local
+
+# database
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# drizzle
+drizzle/meta/
+
+# debug
+npm-debug.log*
+pnpm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# test
+coverage/
+
+# turbopack
+.turbo/
+
+# playwright
+.playwright-mcp/
+screenshots/
+e2e/test-results/
+e2e/playwright-report/
+data/morris-e2e.db*
+
+# claude
+.claude/
+
+# typescript build info
+tsconfig.tsbuildinfo
+
+# misc
+*.tgz
+*.log

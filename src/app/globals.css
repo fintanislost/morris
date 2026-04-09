@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+/* ═══════════════════════════════════════════════════════════
+   Morris — Craft Journal Theme
+   Warm, tactile, editorial. Like opening a beautifully
+   organized craft journal, not a database.
+   ═══════════════════════════════════════════════════════════ */
+
+@theme {
+  /* ── Palette ─────────────────────────────────────────── */
+  --color-cream: #FBF8F3;
+  --color-linen: #F3EDE4;
+  --color-parchment: #EDE6DA;
+  --color-warm-white: #FFFFFF;
+  --color-espresso: #2A1F14;
+  --color-walnut: #5C4A3A;
+  --color-clay: #8F7B68;
+  --color-stone: #B8A99A;
+  --color-rule: #E3DDD4;
+  --color-terracotta: #C2532A;
+  --color-terracotta-deep: #A8461F;
+  --color-sage: #6B7F5E;
+  --color-sage-soft: #E8EDE5;
+  --color-blush: #F2DDD6;
+  --color-blush-deep: #E8C4B8;
+  --color-amber-soft: #F5ECD7;
+  --color-highlight: #FDF6E3;
+
+  /* ── Semantic tokens ─────────────────────────────────── */
+  --color-background: var(--color-cream);
+  --color-foreground: var(--color-espresso);
+  --color-muted: var(--color-linen);
+  --color-muted-foreground: var(--color-clay);
+  --color-border: var(--color-rule);
+  --color-input: var(--color-rule);
+  --color-ring: var(--color-terracotta);
+  --color-primary: var(--color-terracotta);
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: var(--color-linen);
+  --color-secondary-foreground: var(--color-walnut);
+  --color-destructive: #9F1D1D;
+  --color-destructive-foreground: #FFFFFF;
+  --color-accent: var(--color-linen);
+  --color-accent-foreground: var(--color-espresso);
+  --color-card: var(--color-warm-white);
+  --color-card-foreground: var(--color-espresso);
+
+  /* ── Radii ───────────────────────────────────────────── */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+
+  /* ── Shadows ─────────────────────────────────────────── */
+  --shadow-card: 0 1px 3px rgba(42, 31, 20, 0.06), 0 1px 2px rgba(42, 31, 20, 0.04);
+  --shadow-card-hover: 0 4px 12px rgba(42, 31, 20, 0.08), 0 2px 4px rgba(42, 31, 20, 0.04);
+  --shadow-elevated: 0 8px 24px rgba(42, 31, 20, 0.1), 0 2px 8px rgba(42, 31, 20, 0.04);
+
+  /* ── Fonts ───────────────────────────────────────────── */
+  --font-sans: var(--font-albert-sans), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-crimson-pro), "Georgia", "Times New Roman", serif;
+}
+
+/* ── Base ───────────────────────────────────────────────── */
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4'%3E%3Cpath fill='%23c4b5a3' fill-opacity='0.05' d='M1 3h1v1H1V3zm2-2h1v1H3V1z'%3E%3C/path%3E%3C/svg%3E"),
+      radial-gradient(ellipse at 15% 40%, rgba(195, 170, 140, 0.04) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 25%, rgba(195, 170, 140, 0.03) 0%, transparent 50%);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  ::selection {
+    background: var(--color-blush);
+    color: var(--color-espresso);
+  }
+}
+
+/* ── Animations ────────────────────────────────────────── */
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gentlePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* ── Utility classes ───────────────────────────────────── */
+
+@layer utilities {
+  .animate-fade-in-up {
+    animation: fadeInUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    opacity: 0;
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.35s ease-out forwards;
+    opacity: 0;
+  }
+
+  .animate-slide-down {
+    animation: slideDown 0.3s ease-out forwards;
+    opacity: 0;
+  }
+
+  .animate-pulse-gentle {
+    animation: gentlePulse 2s ease-in-out infinite;
+  }
+}
+
+/* ── Nav link hover effect ─────────────────────────────── */
+
+.nav-link {
+  position: relative;
+  transition: color 0.2s ease;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  width: 0;
+  height: 1.5px;
+  background: var(--color-terracotta);
+  transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-link:hover::after,
+.nav-link[aria-current="page"]::after {
+  width: 100%;
+}
+
+.nav-link:hover {
+  color: var(--color-terracotta);
+}
+
+/* ── Card interaction ──────────────────────────────────── */
+
+.card-interactive {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* ── Sentiment quote styling ───────────────────────────── */
+
+.sentiment-quote {
+  font-family: var(--font-serif);
+  font-style: italic;
+  color: var(--color-walnut);
+  letter-spacing: 0.01em;
+}
+
+/* ── Custom scrollbar ──────────────────────────────────── */
+
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-linen);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-stone);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-clay);
+  }
+}
+
+/* ── Focus visible ─────────────────────────────────────── */
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-terracotta);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+/* ── Form input shared ─────────────────────────────────── */
+
+.input-base {
+  background-color: var(--color-warm-white);
+  border: 1px solid var(--color-rule);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input-base:focus {
+  border-color: var(--color-terracotta);
+  box-shadow: 0 0 0 3px rgba(194, 83, 42, 0.1);
+}
+
+.input-base::placeholder {
+  color: var(--color-stone);
+}

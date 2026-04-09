@@ -1,0 +1,400 @@
+openapi: 3.1.0
+info:
+  title: Morris API
+  version: 0.1.0
+  description: Starter API contract for a card-making-first stash and project planner.
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+
+  /api/items:
+    get:
+      summary: List items
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: itemType
+          schema: { type: string }
+        - in: query
+          name: brand
+          schema: { type: string }
+        - in: query
+          name: locationId
+          schema: { type: string }
+      responses:
+        "200":
+          description: Item list
+    post:
+      summary: Create item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemInput"
+      responses:
+        "201":
+          description: Created
+
+  /api/items/{id}:
+    get:
+      summary: Get item
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Item detail
+    patch:
+      summary: Update item
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemPatch"
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Archive item
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Archived
+
+  /api/search:
+    get:
+      summary: Global search
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Search results
+
+  /api/items/{id}/sentiments:
+    post:
+      summary: Add sentiment entry
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SentimentInput"
+      responses:
+        "201":
+          description: Created
+
+  /api/items/{id}/relationships:
+    post:
+      summary: Add item relationship
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RelationshipInput"
+      responses:
+        "201":
+          description: Created
+
+  /api/locations:
+    get:
+      summary: List locations
+      responses:
+        "200":
+          description: Location list
+    post:
+      summary: Create location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationInput"
+      responses:
+        "201":
+          description: Created
+
+  /api/projects:
+    get:
+      summary: List projects
+      responses:
+        "200":
+          description: Project list
+    post:
+      summary: Create project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Created
+
+  /api/projects/{id}:
+    get:
+      summary: Get project
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Project detail
+    patch:
+      summary: Update project
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectPatch"
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Archive project
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Archived
+
+  /api/projects/{id}/items:
+    post:
+      summary: Attach item to project
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectItemInput"
+      responses:
+        "201":
+          description: Created
+
+  /api/projects/{id}/generate-shopping-list:
+    post:
+      summary: Generate shopping list entries for missing items
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Shopping list generated
+
+  /api/shopping/check:
+    get:
+      summary: Check for duplicates or owned items while shopping
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: barcode
+          schema: { type: string }
+        - in: query
+          name: brand
+          schema: { type: string }
+        - in: query
+          name: sku
+          schema: { type: string }
+      responses:
+        "200":
+          description: Shopping check results
+
+  /api/import/csv:
+    post:
+      summary: Upload CSV for import
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "202":
+          description: Import started
+
+  /api/export/items.csv:
+    get:
+      summary: Export items as CSV
+      responses:
+        "200":
+          description: CSV export
+
+  /api/export/full.json:
+    get:
+      summary: Export all user data as JSON
+      responses:
+        "200":
+          description: JSON export
+
+components:
+  parameters:
+    IdPath:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    ItemInput:
+      type: object
+      required: [itemType, name]
+      properties:
+        itemType:
+          type: string
+          enum:
+            - stamp_set
+            - coordinating_die
+            - standalone_die
+            - stencil
+            - embossing_folder
+            - ink_pad
+            - cardstock
+            - paper_pad
+            - embellishment
+            - tool_machine
+        name:
+          type: string
+        brand:
+          type: string
+        productLine:
+          type: string
+        sku:
+          type: string
+        barcode:
+          type: string
+        notes:
+          type: string
+        storageLocationId:
+          type: string
+        quantityMode:
+          type: string
+          enum: [discrete, consumable, reference]
+        quantityOwned:
+          type: number
+        quantityUnit:
+          type: string
+        colorFamily:
+          type: string
+        colorName:
+          type: string
+        themeTags:
+          type: array
+          items: { type: string }
+        occasionTags:
+          type: array
+          items: { type: string }
+        cardFormatTags:
+          type: array
+          items: { type: string }
+
+    ItemPatch:
+      type: object
+      additionalProperties: true
+
+    SentimentInput:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+        category:
+          type: string
+
+    RelationshipInput:
+      type: object
+      required: [targetItemId, relationshipType]
+      properties:
+        targetItemId:
+          type: string
+        relationshipType:
+          type: string
+          enum:
+            - matching_die
+            - matching_stamp
+            - companion_stencil
+            - companion_paper
+            - bundle_member
+            - duplicate_of
+
+    LocationInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        parentId:
+          type: string
+        note:
+          type: string
+        labelCode:
+          type: string
+
+    ProjectInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        status:
+          type: string
+        occasion:
+          type: string
+        cardFormat:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        notes:
+          type: string
+
+    ProjectPatch:
+      type: object
+      additionalProperties: true
+
+    ProjectItemInput:
+      type: object
+      required: [itemId, role]
+      properties:
+        itemId:
+          type: string
+        role:
+          type: string
+          enum: [required, optional, tool, used]
+        quantityRequired:
+          type: number
+        quantityUnit:
+          type: string
+        quantityReserved:
+          type: number
+        note:
+          type: string
