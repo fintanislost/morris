@@ -35,6 +35,7 @@ export function SearchPage() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [hasSentiments, setHasSentiments] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -47,7 +48,9 @@ export function SearchPage() {
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       setLoading(true);
-      fetch(`/api/search?q=${encodeURIComponent(query)}`)
+      const params = new URLSearchParams({ q: query });
+      if (hasSentiments) params.set("hasSentiments", "true");
+      fetch(`/api/search?${params}`)
         .then((r) => r.json())
         .then((data) => {
           setResults(data.results ?? []);
@@ -58,7 +61,7 @@ export function SearchPage() {
     }, 250);
 
     return () => clearTimeout(debounceRef.current);
-  }, [query]);
+  }, [query, hasSentiments]);
 
   return (
     <div className="space-y-8 max-w-3xl mx-auto">
@@ -87,6 +90,24 @@ export function SearchPage() {
           autoFocus
           className="input-base w-full h-14 rounded-xl pl-12 pr-4 text-base text-espresso shadow-card focus:shadow-card-hover"
         />
+      </div>
+
+      {/* ── Filters ──────────────────────────────────── */}
+      <div className="flex gap-2 animate-fade-in" style={{ animationDelay: "120ms" }}>
+        <button
+          type="button"
+          onClick={() => setHasSentiments((v) => !v)}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+            hasSentiments
+              ? "bg-terracotta/10 text-terracotta border border-terracotta/30"
+              : "bg-linen text-clay border border-transparent hover:border-rule"
+          }`}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-70">
+            <path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z" />
+          </svg>
+          Has Sentiments
+        </button>
       </div>
 
       {/* ── Loading state ────────────────────────────── */}

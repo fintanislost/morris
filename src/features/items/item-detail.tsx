@@ -32,6 +32,7 @@ type ItemDetail = {
   brand: string | null;
   productLine: string | null;
   sku: string | null;
+  primaryImageUrl: string | null;
   notes: string | null;
   colorFamily: string | null;
   colorName: string | null;
@@ -93,6 +94,16 @@ export function ItemDetail({ itemId }: { itemId: string }) {
 
     setSentimentText("");
     setSentimentCategory("");
+    loadItem();
+  }
+
+  async function removeSentiment(sentimentId: string) {
+    await fetch(`/api/sentiments/${sentimentId}`, { method: "DELETE" });
+    loadItem();
+  }
+
+  async function removeRelationship(relationshipId: string) {
+    await fetch(`/api/relationships/${relationshipId}`, { method: "DELETE" });
     loadItem();
   }
 
@@ -181,6 +192,17 @@ export function ItemDetail({ itemId }: { itemId: string }) {
         </svg>
         Back to stash
       </a>
+
+      {/* ── Image ─────────────────────────────────────── */}
+      {item.primaryImageUrl && (
+        <div className="rounded-xl overflow-hidden border border-rule shadow-card">
+          <img
+            src={item.primaryImageUrl}
+            alt={item.name}
+            className="w-full max-h-64 object-cover"
+          />
+        </div>
+      )}
 
       {/* ── Header ────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-6">
@@ -309,6 +331,16 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                     {s.category}
                   </Badge>
                 )}
+                <button
+                  type="button"
+                  onClick={() => removeSentiment(s.id)}
+                  className="text-stone hover:text-destructive transition-colors shrink-0 cursor-pointer"
+                  aria-label={`Remove sentiment ${s.textOriginal}`}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+                  </svg>
+                </button>
               </div>
             ))}
           </div>
@@ -373,6 +405,19 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                     rel.relationshipType as RelationshipType
                   ] ?? rel.relationshipType}
                 </Badge>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    removeRelationship(rel.id);
+                  }}
+                  className="text-stone hover:text-destructive transition-colors shrink-0 cursor-pointer"
+                  aria-label={`Unlink ${rel.item.name}`}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+                  </svg>
+                </button>
               </a>
             ))}
           </div>

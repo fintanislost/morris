@@ -22,6 +22,7 @@ type ItemFormProps = {
     brand: string | null;
     productLine: string | null;
     sku: string | null;
+    primaryImageUrl: string | null;
     notes: string | null;
     storageLocationId: string | null;
     colorFamily: string | null;
@@ -85,6 +86,7 @@ export function ItemForm({ initialData }: ItemFormProps) {
       brand: (form.get("brand") as string) || undefined,
       productLine: (form.get("productLine") as string) || undefined,
       sku: (form.get("sku") as string) || undefined,
+      primaryImageUrl: (form.get("primaryImageUrl") as string) || undefined,
       notes: (form.get("notes") as string) || undefined,
       storageLocationId:
         (form.get("storageLocationId") as string) || undefined,
@@ -189,6 +191,17 @@ export function ItemForm({ initialData }: ItemFormProps) {
               id="sku"
               name="sku"
               defaultValue={initialData?.sku ?? ""}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="primaryImageUrl">Image URL</Label>
+            <Input
+              id="primaryImageUrl"
+              name="primaryImageUrl"
+              type="url"
+              defaultValue={initialData?.primaryImageUrl ?? ""}
+              placeholder="https://example.com/image.jpg"
             />
           </div>
 

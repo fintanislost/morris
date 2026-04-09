@@ -81,4 +81,22 @@ test.describe("Locations Page", () => {
     // Should stay on the same page — HTML5 validation prevents submission
     await expect(page).toHaveURL("/locations");
   });
+
+  test("clicking a location name navigates to location detail", async ({ page }) => {
+    await page.getByRole("link", { name: "Stamp Binder 1" }).click();
+    await expect(page).toHaveURL(/\/locations\/loc_binder_1/);
+    await expect(page.getByRole("heading", { name: "Stamp Binder 1" })).toBeVisible();
+    // Should show items at this location
+    await expect(page.getByText("Birthday Blooms")).toBeVisible();
+    // Back link should work
+    await page.getByText("Back to locations").click();
+    await expect(page).toHaveURL("/locations");
+  });
+
+  test("location detail shows items and count", async ({ page }) => {
+    await page.getByRole("link", { name: "Ink Shelf" }).click();
+    await expect(page).toHaveURL(/\/locations\/loc_ink_shelf/);
+    await expect(page.getByText(/\d+ items? stored here/)).toBeVisible();
+    await expect(page.getByText("Memento Tuxedo Black")).toBeVisible();
+  });
 });

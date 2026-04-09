@@ -83,16 +83,18 @@ test.describe("Item Detail Page", () => {
   });
 
   test("adds a new sentiment via inline form", async ({ page }) => {
-    await page.goto(`/items/${SEED_ITEMS.birthdayBlooms.id}`);
+    // Use Memento Black to avoid mutating Birthday Blooms seed data
+    await page.goto(`/items/${SEED_ITEMS.mementoBlack.id}`);
     await page.getByPlaceholder("Add a sentiment phrase").fill("Many happy returns!");
-    await page.getByPlaceholder("Category").fill("birthday");
+    await page.getByPlaceholder("Category").fill("test");
     await page.getByRole("button", { name: "Add" }).click();
 
     await expect(page.getByText("Many happy returns!")).toBeVisible();
   });
 
   test("links a relationship via inline form", async ({ page }) => {
-    await page.goto(`/items/${SEED_ITEMS.lovelyLattice.id}`);
+    // Use Memento Black to avoid mutating seed relationships
+    await page.goto(`/items/${SEED_ITEMS.mementoBlack.id}`);
     await page.getByRole("button", { name: "Link Item" }).click();
 
     // Wait for the relationship form selects to appear
@@ -115,5 +117,48 @@ test.describe("Item Detail Page", () => {
     // Wait for the page to refresh and show the linked item
     await expect(page.getByText("Rose Garden Stencil").first()).toBeVisible({ timeout: 10000 });
     await expect(page.getByText("Companion Stencil").first()).toBeVisible();
+  });
+
+  test("removes a sentiment via the x button", async ({ page }) => {
+    // Add a sentiment first, then delete it — avoid mutating seed data
+    await page.goto(`/items/${SEED_ITEMS.mementoBlack.id}`);
+    await page.getByPlaceholder("Add a sentiment phrase").fill("Test delete me");
+    await page.getByRole("button", { name: "Add" }).click();
+    await expect(page.getByText("Test delete me")).toBeVisible();
+
+    // Now remove it
+    await page
+      .getByRole("button", { name: "Remove sentiment Test delete me" })
+      .click();
+    await page.waitForTimeout(500);
+
+    await expect(page.getByText("Test delete me")).not.toBeVisible();
+  });
+
+  test("unlinks a relationship via the x button", async ({ page }) => {
+    // Link a relationship first, then unlink it — avoid mutating seed data
+    await page.goto(`/items/${SEED_ITEMS.mementoBlack.id}`);
+    await page.getByRole("button", { name: "Link Item" }).click();
+
+    const formSelects = page.locator("form select");
+    await formSelects.first().waitFor({ state: "visible" });
+    await page.waitForFunction(() => {
+      const selects = document.querySelectorAll("form select");
+      return selects[0] && selects[0].querySelectorAll("option").length > 1;
+    });
+
+    await formSelects.first().selectOption(SEED_ITEMS.whisperWhite.id);
+    await formSelects.last().selectOption("bundle_member");
+    await page.getByRole("button", { name: "Link", exact: true }).click();
+
+    await expect(page.getByText("Whisper White Cardstock").first()).toBeVisible({ timeout: 10000 });
+
+    // Now unlink it
+    await page.getByRole("button", { name: "Unlink Whisper White Cardstock" }).click();
+    await page.waitForTimeout(500);
+
+    await expect(
+      page.getByRole("button", { name: "Unlink Whisper White Cardstock" }),
+    ).not.toBeVisible();
   });
 });

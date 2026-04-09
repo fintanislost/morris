@@ -28,7 +28,10 @@ export type SearchResult = {
   matchReasons: MatchReason[];
 };
 
-export function search(query: string): SearchResult[] {
+export function search(
+  query: string,
+  filters?: { hasSentiments?: boolean },
+): SearchResult[] {
   if (!query.trim()) return [];
 
   const normalizedQuery = query.toLowerCase().trim();
@@ -129,8 +132,32 @@ export function search(query: string): SearchResult[] {
           .filter((i) => !directMatchIds.has(i.id) && !sentimentItemIds.has(i.id))
       : [];
 
+  // 4. Find items by tag (theme, occasion, card format stored as JSON arrays)
+  const alreadyFoundIds = new Set([
+    ...directMatchIds,
+    ...sentimentItemIds,
+    ...locationItems.map((i) => i.id),
+  ]);
+
+  const tagItems = db
+    .select()
+    .from(item)
+    .where(
+      and(
+        eq(item.userId, DEFAULT_USER_ID),
+        eq(item.isArchived, false),
+        or(
+          like(item.themeTags, pattern),
+          like(item.occasionTags, pattern),
+          like(item.cardFormatTags, pattern),
+        ),
+      ),
+    )
+    .all()
+    .filter((i) => !alreadyFoundIds.has(i.id));
+
   // Build results with match reasons
-  const allItems = [...directMatches, ...sentimentItems, ...locationItems] as NonNullable<typeof directMatches[number]>[];
+  const allItems = [...directMatches, ...sentimentItems, ...locationItems, ...tagItems] as NonNullable<typeof directMatches[number]>[];
   const seen = new Set<string>();
   const results: SearchResult[] = [];
 
@@ -243,6 +270,18 @@ export function search(query: string): SearchResult[] {
     if (!aHasSentiment && bHasSentiment) return 1;
     return b.matchReasons.length - a.matchReasons.length;
   });
+
+  if (filters?.hasSentiments) {
+    // Keep only items that have at least one sentiment entry
+    const itemsWithSentiments = new Set(
+      db
+        .select({ itemId: sentimentEntry.itemId })
+        .from(sentimentEntry)
+        .all()
+        .map((s) => s.itemId),
+    );
+    return results.filter((r) => itemsWithSentiments.has(r.id));
+  }
 
   return results;
 }

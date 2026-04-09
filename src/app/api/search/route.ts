@@ -8,6 +8,8 @@ export function GET(request: NextRequest) {
     return NextResponse.json({ results: [] });
   }
 
-  const results = search(q);
+  const hasSentiments =
+    request.nextUrl.searchParams.get("hasSentiments") === "true" || undefined;
+  const results = search(q, { hasSentiments });
   return NextResponse.json({ results });
 }

@@ -200,7 +200,7 @@ function LocationTree({
                 )}
               </svg>
             </div>
-            <span className="font-medium text-espresso">{loc.name}</span>
+            <a href={`/locations/${loc.id}`} className="font-medium text-espresso hover:text-terracotta transition-colors">{loc.name}</a>
             {loc.note && (
               <span className="text-xs text-stone">&mdash; {loc.note}</span>
             )}

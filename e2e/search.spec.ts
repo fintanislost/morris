@@ -64,12 +64,10 @@ test.describe("Search Page", () => {
     await expect(page.getByText("Memento Tuxedo Black").first()).toBeVisible();
   });
 
-  test("search by tag returns tagged items", async ({ page }) => {
-    // "floral" appears in item names and tags — Birthday Blooms has it as a tag
-    // and items matched by name/brand/sentiment also show tag match reasons
-    await searchAndWait(page, "blooms");
-    const result = page.locator("a[href^='/items/']").first();
-    await expect(result).toBeVisible();
+  test("search by tag-only term returns tagged items", async ({ page }) => {
+    // "celebration" only exists as an occasion tag on Birthday Blooms — not in any name/brand
+    await searchAndWait(page, "celebration");
+    await expect(page.getByText("Birthday Blooms").first()).toBeVisible();
   });
 
   test("shows result count", async ({ page }) => {
@@ -97,5 +95,24 @@ test.describe("Search Page", () => {
 
     await expect(page.locator("a[href^='/items/']")).toHaveCount(0);
     await expect(page.getByText("Tip:")).toBeVisible();
+  });
+
+  test("has sentiments filter limits results to items with sentiments", async ({ page }) => {
+    // Search broadly first
+    await searchAndWait(page, "stampin");
+    const unfilteredCount = await page.locator("a[href^='/items/']").count();
+    expect(unfilteredCount).toBeGreaterThan(2);
+
+    // Toggle the filter
+    await page.getByRole("button", { name: "Has Sentiments" }).click();
+    await page.waitForResponse(
+      (r) => r.url().includes("/api/search") && r.url().includes("hasSentiments"),
+    );
+    await page.waitForTimeout(200);
+
+    // Should only show items with sentiments (Birthday Blooms and Lovely Lattice)
+    const filteredCount = await page.locator("a[href^='/items/']").count();
+    expect(filteredCount).toBeLessThan(unfilteredCount);
+    await expect(page.getByText("Birthday Blooms").first()).toBeVisible();
   });
 });

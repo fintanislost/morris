@@ -6,7 +6,7 @@ import {
   storageLocation,
   type Item,
 } from "@/lib/db/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, exists } from "drizzle-orm";
 import type { CreateItemInput, UpdateItemInput } from "@/lib/validations/item";
 
 const DEFAULT_USER_ID = "user_default";
@@ -25,6 +25,7 @@ export function listItems(filters?: {
   itemType?: string;
   brand?: string;
   locationId?: string;
+  hasSentiments?: boolean;
 }): ItemWithRelations[] {
   const conditions = [
     eq(item.userId, DEFAULT_USER_ID),
@@ -39,6 +40,16 @@ export function listItems(filters?: {
   }
   if (filters?.locationId) {
     conditions.push(eq(item.storageLocationId, filters.locationId));
+  }
+  if (filters?.hasSentiments) {
+    conditions.push(
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(sentimentEntry)
+          .where(eq(sentimentEntry.itemId, item.id)),
+      ),
+    );
   }
 
   const items = db
@@ -78,6 +89,7 @@ export function createItem(input: CreateItemInput): ItemWithRelations {
       barcode: input.barcode ?? null,
       description: input.description ?? null,
       notes: input.notes ?? null,
+      primaryImageUrl: input.primaryImageUrl || null,
       storageLocationId: input.storageLocationId ?? null,
       quantityMode: input.quantityMode,
       quantityOwned: input.quantityOwned,
@@ -115,6 +127,8 @@ export function updateItem(
   if (input.description !== undefined)
     updates.description = input.description ?? null;
   if (input.notes !== undefined) updates.notes = input.notes ?? null;
+  if (input.primaryImageUrl !== undefined)
+    updates.primaryImageUrl = input.primaryImageUrl || null;
   if (input.storageLocationId !== undefined)
     updates.storageLocationId = input.storageLocationId ?? null;
   if (input.quantityMode !== undefined)

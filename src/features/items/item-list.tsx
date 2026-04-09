@@ -13,6 +13,7 @@ type ItemSummary = {
   colorName: string | null;
   quantityOwned: number;
   quantityUnit: string;
+  primaryImageUrl: string | null;
   location: { id: string; name: string } | null;
   sentiments: { id: string; textOriginal: string }[];
   relatedItems: {
@@ -98,6 +99,17 @@ export function ItemList() {
           className="card-interactive group flex flex-col rounded-xl border border-rule bg-card p-5 shadow-card animate-fade-in-up"
           style={{ animationDelay: `${index * 50}ms` }}
         >
+          {/* Thumbnail */}
+          {item.primaryImageUrl && (
+            <div className="rounded-lg overflow-hidden -mx-5 -mt-5 mb-3">
+              <img
+                src={item.primaryImageUrl}
+                alt=""
+                className="w-full h-28 object-cover"
+              />
+            </div>
+          )}
+
           {/* Top row: type badge */}
           <div className="flex items-center justify-between gap-2 mb-3">
             <Badge variant={TYPE_BADGE_VARIANT[item.itemType] ?? "secondary"}>

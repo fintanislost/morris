@@ -8,6 +8,7 @@ export function GET(request: NextRequest) {
     itemType: params.get("itemType") ?? undefined,
     brand: params.get("brand") ?? undefined,
     locationId: params.get("locationId") ?? undefined,
+    hasSentiments: params.get("hasSentiments") === "true" || undefined,
   };
 
   const items = listItems(filters);

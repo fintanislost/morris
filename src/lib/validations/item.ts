@@ -10,6 +10,7 @@ export const createItemSchema = z.object({
   barcode: z.string().max(100).optional(),
   description: z.string().max(2000).optional(),
   notes: z.string().max(2000).optional(),
+  primaryImageUrl: z.string().url().max(2000).optional().or(z.literal("")),
   storageLocationId: z.string().optional(),
   quantityMode: z.enum(QUANTITY_MODES).default("discrete"),
   quantityOwned: z.number().min(0).default(1),
