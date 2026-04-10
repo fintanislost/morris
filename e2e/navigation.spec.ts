@@ -7,11 +7,12 @@ test.describe("Global Navigation", () => {
     await expect(page.locator("header").getByText("Morris")).toBeVisible();
   });
 
-  test("navigation has Stash, Search, Projects, and Locations links", async ({ page }) => {
+  test("navigation has all nav links", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("nav").getByText("Stash")).toBeVisible();
     await expect(page.locator("nav").getByText("Search")).toBeVisible();
     await expect(page.locator("nav").getByText("Projects")).toBeVisible();
+    await expect(page.locator("nav").getByText("Shop")).toBeVisible();
     await expect(page.locator("nav").getByText("Locations")).toBeVisible();
   });
 
@@ -31,6 +32,12 @@ test.describe("Global Navigation", () => {
     await page.goto("/");
     await page.locator("nav").getByText("Projects").click();
     await expect(page).toHaveURL("/projects");
+  });
+
+  test("Shop link navigates to shopping page", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("nav").getByText("Shop").click();
+    await expect(page).toHaveURL("/shopping");
   });
 
   test("Locations link navigates to locations page", async ({ page }) => {

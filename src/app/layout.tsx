@@ -71,6 +71,12 @@ export default function RootLayout({
                   Projects
                 </a>
                 <a
+                  href="/shopping"
+                  className="nav-link text-[13px] font-medium tracking-wide uppercase text-walnut"
+                >
+                  Shop
+                </a>
+                <a
                   href="/locations"
                   className="nav-link text-[13px] font-medium tracking-wide uppercase text-walnut"
                 >

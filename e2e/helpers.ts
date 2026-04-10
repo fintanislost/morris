@@ -58,6 +58,17 @@ export const SEED_LOCATIONS = [
   "Paper Cart",
 ] as const;
 
+/** Known seed barcodes/SKUs for shopping mode tests */
+export const SEED_BARCODES = {
+  birthdayBlooms: "4007885159678",
+  mementoBlack: "712353310001",
+} as const;
+
+export const SEED_SKUS = {
+  birthdayBlooms: "SU-159678",
+  mementoBlack: "ME-900",
+} as const;
+
 /** Known seed project */
 export const SEED_PROJECT = {
   id: "prj_birthday_mom",
