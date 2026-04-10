@@ -1,0 +1,4 @@
+Name,Type,Brand,SKU,Quantity,Notes
+"E2E Import Stamp","stamp_set","Test Brand","TEST-001",1,"Imported via test"
+"E2E Import Die","coordinating_die","Test Brand","TEST-002",1,"Another test item"
+"E2E Invalid Row","bad_type","","",0,""
