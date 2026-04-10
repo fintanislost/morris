@@ -58,6 +58,14 @@ export const SEED_LOCATIONS = [
   "Paper Cart",
 ] as const;
 
+/** Known seed project */
+export const SEED_PROJECT = {
+  id: "prj_birthday_mom",
+  title: "Birthday Card for Mom",
+  status: "In Progress",
+  occasion: "Birthday",
+} as const;
+
 /** Wait for the item grid to finish loading (skeletons gone, cards visible) */
 export async function waitForItemGrid(page: Page) {
   await page.waitForSelector("a[href^='/items/']", { timeout: 10000 });

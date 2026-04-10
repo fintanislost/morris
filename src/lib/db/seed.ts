@@ -305,6 +305,67 @@ function seed() {
     .onConflictDoNothing()
     .run();
 
+  // Sample project
+  db.insert(schema.project)
+    .values({
+      id: "prj_birthday_mom",
+      userId: "user_default",
+      title: "Birthday Card for Mom",
+      status: "in_progress",
+      occasion: "Birthday",
+      cardFormat: "A2",
+      notes: "Use floral theme, she loves pink and purple",
+    })
+    .onConflictDoNothing()
+    .run();
+
+  // Project items — some with quantity required > available to demo missing
+  const projectItems = [
+    {
+      id: "pi_1",
+      projectId: "prj_birthday_mom",
+      itemId: "itm_birthday_blooms",
+      role: "required",
+      quantityRequired: 1,
+      quantityUnit: "each",
+      quantityReserved: 1,
+    },
+    {
+      id: "pi_2",
+      projectId: "prj_birthday_mom",
+      itemId: "itm_blooms_die",
+      role: "required",
+      quantityRequired: 1,
+      quantityUnit: "each",
+      quantityReserved: 1,
+    },
+    {
+      id: "pi_3",
+      projectId: "prj_birthday_mom",
+      itemId: "itm_whisper_white",
+      role: "required",
+      quantityRequired: 4,
+      quantityUnit: "sheets",
+      quantityReserved: 4,
+    },
+    {
+      id: "pi_4",
+      projectId: "prj_birthday_mom",
+      itemId: "itm_memento_black",
+      role: "tool",
+      quantityRequired: 1,
+      quantityUnit: "each",
+      quantityReserved: 0,
+    },
+  ];
+
+  for (const pi of projectItems) {
+    db.insert(schema.projectItem)
+      .values(pi)
+      .onConflictDoNothing()
+      .run();
+  }
+
   console.log("Seed complete.");
   sqlite.close();
 }
