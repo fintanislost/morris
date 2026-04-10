@@ -79,6 +79,27 @@ test.describe("Create Item", () => {
     await expect(page.getByText("Great for watercolor")).toBeVisible();
   });
 
+  test("creates item with uploaded image and shows it on detail page", async ({ page }) => {
+    await page.getByLabel("Item Type *").selectOption("stencil");
+    await page.getByRole("textbox", { name: "Name *" }).fill("Image Upload Test");
+
+    // Upload a test image file
+    const fileInput = page.locator('input[type="file"]');
+    await fileInput.setInputFiles("e2e/fixtures/test-image.png");
+
+    // Wait for upload to complete — preview should appear
+    await expect(page.locator('img[alt="Preview"]')).toBeVisible({ timeout: 5000 });
+
+    // Submit the form
+    await page.getByRole("button", { name: "Add Item" }).click();
+    await page.waitForURL(/\/items\/itm_/);
+
+    // Verify image displays on detail page
+    await expect(page.locator('img[alt="Image Upload Test"]')).toBeVisible();
+    const imgSrc = await page.locator('img[alt="Image Upload Test"]').getAttribute("src");
+    expect(imgSrc).toMatch(/\/uploads\/img_/);
+  });
+
   test("HTML5 validation prevents submit without type", async ({ page }) => {
     await page.getByRole("textbox", { name: "Name *" }).fill("Test Item");
     await page.getByRole("button", { name: "Add Item" }).click();

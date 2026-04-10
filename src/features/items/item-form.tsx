@@ -40,6 +40,10 @@ export function ItemForm({ initialData }: ItemFormProps) {
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [imageUrl, setImageUrl] = useState<string>(
+    initialData?.primaryImageUrl ?? "",
+  );
+  const [uploading, setUploading] = useState(false);
   const [themeTags, setThemeTags] = useState<string[]>(
     initialData?.themeTags ? JSON.parse(initialData.themeTags) : [],
   );
@@ -86,7 +90,7 @@ export function ItemForm({ initialData }: ItemFormProps) {
       brand: (form.get("brand") as string) || undefined,
       productLine: (form.get("productLine") as string) || undefined,
       sku: (form.get("sku") as string) || undefined,
-      primaryImageUrl: (form.get("primaryImageUrl") as string) || undefined,
+      primaryImageUrl: imageUrl || undefined,
       notes: (form.get("notes") as string) || undefined,
       storageLocationId:
         (form.get("storageLocationId") as string) || undefined,
@@ -194,15 +198,101 @@ export function ItemForm({ initialData }: ItemFormProps) {
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="primaryImageUrl">Image URL</Label>
-            <Input
-              id="primaryImageUrl"
-              name="primaryImageUrl"
-              type="url"
-              defaultValue={initialData?.primaryImageUrl ?? ""}
-              placeholder="https://example.com/image.jpg"
-            />
+          <div className="space-y-2 sm:col-span-2">
+            <Label>Image</Label>
+            <div className="flex gap-4 items-start">
+              {/* Preview */}
+              {imageUrl && (
+                <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-rule shrink-0">
+                  <img
+                    src={imageUrl}
+                    alt="Preview"
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl("")}
+                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-espresso/70 text-white flex items-center justify-center cursor-pointer hover:bg-espresso"
+                  >
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+                    </svg>
+                  </button>
+                </div>
+              )}
+              <div className="flex-1 space-y-2">
+                {/* File upload */}
+                <label className="flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-rule bg-linen/50 px-4 py-3 text-sm text-clay cursor-pointer hover:border-terracotta/40 hover:bg-linen transition-colors">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" x2="12" y1="3" y2="15" />
+                  </svg>
+                  {uploading ? "Uploading..." : "Choose photo"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploading(true);
+                      const fd = new FormData();
+                      fd.append("file", file);
+                      try {
+                        const res = await fetch("/api/uploads", {
+                          method: "POST",
+                          body: fd,
+                        });
+                        const data = await res.json();
+                        if (res.ok) {
+                          setImageUrl(data.url);
+                        } else {
+                          setError(data.error ?? "Upload failed");
+                        }
+                      } catch {
+                        setError("Upload failed");
+                      }
+                      setUploading(false);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {/* URL paste fallback */}
+                <div className="flex gap-2">
+                  <Input
+                    type="url"
+                    placeholder="or paste image URL"
+                    className="text-xs h-8"
+                    onKeyDown={async (e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      const url = (e.target as HTMLInputElement).value.trim();
+                      if (!url) return;
+                      setUploading(true);
+                      try {
+                        const res = await fetch("/api/uploads", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ url }),
+                        });
+                        const data = await res.json();
+                        if (res.ok) {
+                          setImageUrl(data.url);
+                          (e.target as HTMLInputElement).value = "";
+                        } else {
+                          setError(data.error ?? "Failed to save image from URL");
+                        }
+                      } catch {
+                        setError("Failed to save image from URL");
+                      }
+                      setUploading(false);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-2">

@@ -46,6 +46,10 @@ coverage/
 # turbopack
 .turbo/
 
+# uploads (user images)
+public/uploads/*
+!public/uploads/.gitkeep
+
 # playwright
 .playwright-mcp/
 screenshots/
