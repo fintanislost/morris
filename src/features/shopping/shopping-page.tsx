@@ -117,7 +117,9 @@ export function ShoppingPage() {
             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
           </svg>
         </div>
+        <label htmlFor="shopping-search" className="sr-only">Search for item to check</label>
         <input
+          id="shopping-search"
           type="text"
           placeholder="Name, barcode, or SKU..."
           value={query}

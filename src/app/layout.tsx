@@ -24,6 +24,12 @@ export const metadata: Metadata = {
     icon: "/assets/morris.png",
     apple: "/assets/morris.png",
   },
+  other: { "theme-color": "#FBF8F3" },
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({

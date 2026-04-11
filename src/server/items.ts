@@ -59,7 +59,7 @@ export function listItems(filters?: {
     .orderBy(item.name)
     .all();
 
-  return items.map((i) => enrichItem(i));
+  return batchEnrichItems(items);
 }
 
 export function getItem(id: string): ItemWithRelations | null {
@@ -162,6 +162,103 @@ export function archiveItem(id: string): boolean {
   return result.changes > 0;
 }
 
+/** Batch-load all enrichment data in 4 queries instead of N*5 per-item queries. */
+function batchEnrichItems(rows: Item[]): ItemWithRelations[] {
+  if (rows.length === 0) return [];
+
+  // 1. All locations in one query
+  const allLocations = db
+    .select({ id: storageLocation.id, name: storageLocation.name })
+    .from(storageLocation)
+    .all();
+  const locMap = new Map(allLocations.map((l) => [l.id, l]));
+
+  // 2. All sentiments for these items
+  const allSentiments = db
+    .select({
+      id: sentimentEntry.id,
+      itemId: sentimentEntry.itemId,
+      textOriginal: sentimentEntry.textOriginal,
+      category: sentimentEntry.category,
+    })
+    .from(sentimentEntry)
+    .all();
+  const sentMap = new Map<string, typeof allSentiments>();
+  for (const s of allSentiments) {
+    const arr = sentMap.get(s.itemId) ?? [];
+    arr.push(s);
+    sentMap.set(s.itemId, arr);
+  }
+
+  // 3. All relationships
+  const allRels = db.select().from(itemRelationship).all();
+
+  // 4. Build a lookup for item basics (for related item display)
+  const itemIds = new Set(rows.map((r) => r.id));
+  const relatedIds = new Set<string>();
+  for (const r of allRels) {
+    if (itemIds.has(r.sourceItemId)) relatedIds.add(r.targetItemId);
+    if (itemIds.has(r.targetItemId) && r.isBidirectional) relatedIds.add(r.sourceItemId);
+  }
+  // Only fetch items we don't already have
+  const missingIds = [...relatedIds].filter((id) => !itemIds.has(id));
+  const relatedItemRows =
+    missingIds.length > 0
+      ? db
+          .select({
+            id: item.id,
+            name: item.name,
+            itemType: item.itemType,
+            brand: item.brand,
+          })
+          .from(item)
+          .all()
+          .filter((i) => relatedIds.has(i.id))
+      : [];
+
+  const itemBasics = new Map<string, { id: string; name: string; itemType: string; brand: string | null }>();
+  for (const r of rows) {
+    itemBasics.set(r.id, { id: r.id, name: r.name, itemType: r.itemType, brand: r.brand });
+  }
+  for (const r of relatedItemRows) {
+    itemBasics.set(r.id, r);
+  }
+
+  // Assemble
+  return rows.map((row) => {
+    const loc = row.storageLocationId ? locMap.get(row.storageLocationId) ?? null : null;
+    const sentiments = (sentMap.get(row.id) ?? []).map((s) => ({
+      id: s.id,
+      textOriginal: s.textOriginal,
+      category: s.category,
+    }));
+
+    const outgoing = allRels
+      .filter((r) => r.sourceItemId === row.id)
+      .map((r) => ({
+        id: r.id,
+        relationshipType: r.relationshipType,
+        item: itemBasics.get(r.targetItemId) ?? { id: r.targetItemId, name: "Unknown", itemType: "stamp_set", brand: null },
+      }));
+
+    const incoming = allRels
+      .filter((r) => r.targetItemId === row.id && r.isBidirectional)
+      .map((r) => ({
+        id: r.id,
+        relationshipType: r.relationshipType,
+        item: itemBasics.get(r.sourceItemId) ?? { id: r.sourceItemId, name: "Unknown", itemType: "stamp_set", brand: null },
+      }));
+
+    return {
+      ...row,
+      location: loc,
+      sentiments,
+      relatedItems: [...outgoing, ...incoming],
+    };
+  });
+}
+
+/** Single-item enrichment (used by getItem, createItem, updateItem). */
 function enrichItem(row: Item): ItemWithRelations {
   const loc = row.storageLocationId
     ? db

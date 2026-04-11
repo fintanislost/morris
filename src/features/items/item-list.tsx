@@ -104,7 +104,7 @@ export function ItemList() {
             <div className="rounded-lg overflow-hidden -mx-5 -mt-5 mb-3">
               <img
                 src={item.primaryImageUrl}
-                alt=""
+                alt={item.name}
                 className="w-full h-28 object-cover"
               />
             </div>

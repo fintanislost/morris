@@ -235,6 +235,34 @@ function seed() {
       storageLocationId: "loc_die_drawer",
       themeTags: JSON.stringify(["floral", "garden"]),
     },
+    {
+      id: "itm_linen_folder",
+      itemType: "embossing_folder",
+      name: "Linen Texture Folder",
+      brand: "Sizzix",
+      storageLocationId: "loc_die_drawer",
+      themeTags: JSON.stringify(["texture", "classic"]),
+    },
+    {
+      id: "itm_rhinestones",
+      itemType: "embellishment",
+      name: "Self-Adhesive Rhinestones",
+      brand: "Hero Arts",
+      storageLocationId: "loc_craft_room",
+      quantityMode: "consumable",
+      quantityOwned: 30,
+      quantityUnit: "pieces",
+      themeTags: JSON.stringify(["sparkle", "bling"]),
+      occasionTags: JSON.stringify(["wedding", "celebration"]),
+    },
+    {
+      id: "itm_trimmer",
+      itemType: "tool_machine",
+      name: "Paper Trimmer 12 inch",
+      brand: "Fiskars",
+      storageLocationId: "loc_craft_room",
+      primaryImageUrl: "/assets/morris.png",
+    },
   ];
 
   for (const it of items) {

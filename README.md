@@ -129,20 +129,66 @@ All endpoints are under `/api`. JSON request and response bodies.
 | `PATCH` | `/api/locations/:id` | Update location |
 | `DELETE` | `/api/locations/:id` | Delete location |
 | `GET` | `/api/search?q=...` | Search with match reasons |
+| `GET/POST` | `/api/projects`, `/api/projects/:id` | Project CRUD |
+| `POST` | `/api/projects/:id/items` | Attach item to project |
+| `PATCH/DELETE` | `/api/project-items/:id` | Update/remove project item |
+| `POST` | `/api/projects/:id/generate-shopping-list` | Generate shopping list |
+| `GET` | `/api/shopping/check?q=&barcode=&sku=` | Duplicate check |
+| `POST` | `/api/import/csv` | CSV import |
+| `GET` | `/api/export/items.csv` | CSV export |
+| `GET` | `/api/export/full.json` | JSON full backup |
+
+## Production deployment
+
+### Build and run
+
+```bash
+pnpm build
+pnpm db:seed    # first time only
+pnpm start      # starts on port 3000
+```
+
+### Environment variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | `./data/morris.db` | Path to SQLite database file |
+| `PORT` | `3000` | Server port |
+
+Copy `.env.example` to `.env` and adjust as needed.
+
+### Docker
+
+```bash
+docker build -t morris .
+docker run -p 3000:3000 -v morris-data:/app/data morris
+```
+
+The `-v` flag persists the database across container restarts.
+
+### Backups
+
+Download a full backup anytime from the running app:
+
+```bash
+curl http://localhost:3000/api/export/full.json > backup.json
+```
+
+Or use the "Backup JSON" button on the stash page.
 
 ## Roadmap
 
-See `docs/IMPLEMENTATION_PLAN.md` for the full milestone plan. Current status:
+All MVP milestones are complete:
 
 - [x] Core data model and migrations
 - [x] Item CRUD for card-making item types
 - [x] Sentiment search with match reasons
 - [x] Storage locations (nested)
 - [x] Coordinating product relationships
-- [ ] Project planning (Available / Reserved / Missing)
-- [ ] Shopping mode and duplicate checks
-- [ ] CSV/JSON import/export
-- [ ] Mobile polish and PWA
+- [x] Project planning (Available / Reserved / Missing)
+- [x] Shopping mode and duplicate checks
+- [x] CSV/JSON import/export
+- [x] Accessibility and hardening
 
 ## Contributing
 
@@ -151,7 +197,7 @@ Morris is open source. Contributions are welcome.
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes with tests
-4. Ensure `pnpm typecheck && pnpm test && pnpm build` all pass
+4. Ensure `pnpm typecheck && pnpm test && pnpm test:e2e && pnpm build` all pass
 5. Open a pull request
 
 ## License

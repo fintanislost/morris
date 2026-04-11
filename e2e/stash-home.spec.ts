@@ -19,20 +19,23 @@ test.describe("Stash Home Page", () => {
     await expect(addBtn).toHaveAttribute("href", "/items/new");
   });
 
-  test("renders all 6 seed items as cards", async ({ page }) => {
+  test("renders all seed items as cards", async ({ page }) => {
     await waitForItemGrid(page);
     for (const name of ALL_SEED_NAMES) {
       await expect(page.getByText(name).first()).toBeVisible();
     }
   });
 
-  test("item cards show type badges", async ({ page }) => {
+  test("item cards show type badges for all card-making types", async ({ page }) => {
     await waitForItemGrid(page);
     await expect(page.getByText("Stamp Set").first()).toBeVisible();
     await expect(page.getByText("Ink Pad").first()).toBeVisible();
     await expect(page.getByText("Cardstock").first()).toBeVisible();
     await expect(page.getByText("Stencil").first()).toBeVisible();
     await expect(page.getByText("Coordinating Die").first()).toBeVisible();
+    await expect(page.getByText("Embossing Folder").first()).toBeVisible();
+    await expect(page.getByText("Embellishment").first()).toBeVisible();
+    await expect(page.getByText("Tool / Machine").first()).toBeVisible();
   });
 
   test("item cards show brand", async ({ page }) => {

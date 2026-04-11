@@ -45,6 +45,24 @@ export const SEED_ITEMS = {
     brand: "Hero Arts",
     type: "Stencil",
   },
+  linenFolder: {
+    id: "itm_linen_folder",
+    name: "Linen Texture Folder",
+    brand: "Sizzix",
+    type: "Embossing Folder",
+  },
+  rhinestones: {
+    id: "itm_rhinestones",
+    name: "Self-Adhesive Rhinestones",
+    brand: "Hero Arts",
+    type: "Embellishment",
+  },
+  trimmer: {
+    id: "itm_trimmer",
+    name: "Paper Trimmer 12 inch",
+    brand: "Fiskars",
+    type: "Tool / Machine",
+  },
 } as const;
 
 export const ALL_SEED_NAMES = Object.values(SEED_ITEMS).map((i) => i.name);

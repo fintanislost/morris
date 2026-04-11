@@ -212,6 +212,7 @@ export function ItemForm({ initialData }: ItemFormProps) {
                   <button
                     type="button"
                     onClick={() => setImageUrl("")}
+                    aria-label="Remove image"
                     className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-espresso/70 text-white flex items-center justify-center cursor-pointer hover:bg-espresso"
                   >
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">

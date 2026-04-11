@@ -61,6 +61,12 @@ test.describe("Global Navigation", () => {
     }
   });
 
+  test("404 page shows for invalid routes", async ({ page }) => {
+    await page.goto("/this-page-does-not-exist");
+    await expect(page.getByText("Page not found")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to stash" })).toBeVisible();
+  });
+
   test('page title is "Morris — Craft Stash Manager"', async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle("Morris — Craft Stash Manager");

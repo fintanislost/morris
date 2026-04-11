@@ -82,7 +82,9 @@ export function SearchPage() {
             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
           </svg>
         </div>
+        <label htmlFor="stash-search" className="sr-only">Search your stash</label>
         <input
+          id="stash-search"
           type="text"
           placeholder='Try &ldquo;thinking of you&rdquo; or &ldquo;birthday&rdquo;...'
           value={query}
