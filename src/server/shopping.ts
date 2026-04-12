@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { fuzzyScore } from "@/lib/fuzzy-match";
 import {
   item,
   storageLocation,
@@ -112,7 +113,28 @@ export function checkShopping(params: {
       .filter((r) => !seenIds.has(r.id));
 
     for (const row of matches) {
+      seenIds.add(row.id);
       likelyMatches.push(enrichForShopping(row, "likely"));
+    }
+
+    // ── Fuzzy matches (trigram + Levenshtein) ───────────────────
+    const allItems = db
+      .select()
+      .from(item)
+      .where(
+        and(eq(item.userId, DEFAULT_USER_ID), eq(item.isArchived, false)),
+      )
+      .all()
+      .filter((r) => !seenIds.has(r.id));
+
+    for (const row of allItems) {
+      const score = fuzzyScore(params.q, row.name);
+      if (score >= 0.4) {
+        likelyMatches.push({
+          ...enrichForShopping(row, "likely"),
+          matchType: "likely",
+        });
+      }
     }
   }
 

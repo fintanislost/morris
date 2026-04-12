@@ -7,6 +7,7 @@ import {
   type Item,
 } from "@/lib/db/schema";
 import { eq, and, or, like, sql, exists } from "drizzle-orm";
+import { fuzzyScore } from "@/lib/fuzzy-match";
 import type { CreateItemInput, UpdateItemInput } from "@/lib/validations/item";
 
 const DEFAULT_USER_ID = "user_default";
@@ -152,6 +153,42 @@ export function getItem(id: string): ItemWithRelations | null {
 
   if (!row) return null;
   return enrichItem(row);
+}
+
+export function findSimilarItems(
+  name: string,
+  brand?: string,
+  threshold = 0.4,
+): { id: string; name: string; brand: string | null; itemType: string; score: number }[] {
+
+  const allItems = db
+    .select({
+      id: item.id,
+      name: item.name,
+      brand: item.brand,
+      itemType: item.itemType,
+    })
+    .from(item)
+    .where(
+      and(eq(item.userId, DEFAULT_USER_ID), eq(item.isArchived, false)),
+    )
+    .all();
+
+  const results: { id: string; name: string; brand: string | null; itemType: string; score: number }[] = [];
+
+  for (const i of allItems) {
+    let score = fuzzyScore(name, i.name) as number;
+    // Boost if brand also matches
+    if (brand && i.brand) {
+      const brandScore = fuzzyScore(brand, i.brand) as number;
+      if (brandScore > 0.6) score = Math.min(1, score + 0.15);
+    }
+    if (score >= threshold) {
+      results.push({ ...i, score: Math.round(score * 100) / 100 });
+    }
+  }
+
+  return results.sort((a, b) => b.score - a.score);
 }
 
 export function createItem(input: CreateItemInput): ItemWithRelations {

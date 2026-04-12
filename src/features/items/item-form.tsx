@@ -50,6 +50,9 @@ export function ItemForm({ initialData }: ItemFormProps) {
   const [occasionTags, setOccasionTags] = useState<string[]>(
     initialData?.occasionTags ? JSON.parse(initialData.occasionTags) : [],
   );
+  const [duplicates, setDuplicates] = useState<
+    { id: string; name: string; brand: string | null; score: number }[]
+  >([]);
 
   const isEdit = !!initialData;
 
@@ -161,7 +164,48 @@ export function ItemForm({ initialData }: ItemFormProps) {
               required
               defaultValue={initialData?.name ?? ""}
               placeholder="e.g. Birthday Blooms"
+              onBlur={async (e) => {
+                if (isEdit) return;
+                const name = e.target.value.trim();
+                if (!name || name.length < 3) {
+                  setDuplicates([]);
+                  return;
+                }
+                const form = e.target.form;
+                const brand =
+                  (form?.querySelector<HTMLInputElement>("#brand")?.value ?? "").trim() || undefined;
+                const params = new URLSearchParams({ name });
+                if (brand) params.set("brand", brand);
+                const res = await fetch(`/api/items/check-duplicate?${params}`);
+                const data = await res.json();
+                setDuplicates(data.duplicates ?? []);
+              }}
             />
+            {duplicates.length > 0 && (
+              <div className="rounded-lg border border-terracotta/30 bg-terracotta/5 p-3 mt-2 space-y-1.5">
+                <p className="text-xs font-medium text-terracotta">
+                  Possible duplicates in your stash:
+                </p>
+                {duplicates.map((d) => (
+                  <a
+                    key={d.id}
+                    href={`/items/${d.id}`}
+                    target="_blank"
+                    className="flex items-center justify-between text-sm text-walnut hover:text-terracotta"
+                  >
+                    <span>
+                      {d.name}
+                      {d.brand && (
+                        <span className="text-clay ml-1">({d.brand})</span>
+                      )}
+                    </span>
+                    <span className="text-xs text-stone">
+                      {Math.round(d.score * 100)}% match
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
