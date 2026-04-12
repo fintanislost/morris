@@ -2,12 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { listItems, createItem } from "@/server/items";
 import { createItemSchema } from "@/lib/validations/item";
 
+function parseMulti(value: string | null): string[] | undefined {
+  if (!value) return undefined;
+  return value.split(",").map((v) => v.trim()).filter(Boolean);
+}
+
 export function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const filters = {
-    itemType: params.get("itemType") ?? undefined,
-    brand: params.get("brand") ?? undefined,
-    locationId: params.get("locationId") ?? undefined,
+    itemType: parseMulti(params.get("itemType")),
+    brand: parseMulti(params.get("brand")),
+    locationId: parseMulti(params.get("locationId")),
+    colorFamily: parseMulti(params.get("colorFamily")),
+    tag: params.get("tag") ?? undefined,
     hasSentiments: params.get("hasSentiments") === "true" || undefined,
   };
 

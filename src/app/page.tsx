@@ -1,8 +1,46 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { ItemList } from "@/features/items/item-list";
+import {
+  FilterPanel,
+  EMPTY_FILTERS,
+  type ActiveFilters,
+} from "@/components/ui/filter-panel";
+
+type FilterOptions = {
+  itemTypes: string[];
+  brands: string[];
+  colorFamilies: string[];
+  locations: { id: string; name: string }[];
+  tags: string[];
+};
 
 export default function HomePage() {
+  const [options, setOptions] = useState<FilterOptions | null>(null);
+  const [filters, setFilters] = useState<ActiveFilters>(EMPTY_FILTERS);
+
+  useEffect(() => {
+    fetch("/api/items/filter-options")
+      .then((r) => r.json())
+      .then(setOptions);
+  }, []);
+
+  // Build query params from active filters
+  const params = new URLSearchParams();
+  if (filters.itemType.length)
+    params.set("itemType", filters.itemType.join(","));
+  if (filters.brand.length) params.set("brand", filters.brand.join(","));
+  if (filters.locationId.length)
+    params.set("locationId", filters.locationId.join(","));
+  if (filters.colorFamily.length)
+    params.set("colorFamily", filters.colorFamily.join(","));
+  if (filters.tag) params.set("tag", filters.tag);
+  if (filters.hasSentiments) params.set("hasSentiments", "true");
+  const filterParams = params.toString();
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl tracking-tight text-espresso">
@@ -41,7 +79,15 @@ export default function HomePage() {
         </div>
       </div>
 
-      <ItemList />
+      {options && (
+        <FilterPanel
+          options={options}
+          filters={filters}
+          onChange={setFilters}
+        />
+      )}
+
+      <ItemList filterParams={filterParams} />
     </div>
   );
 }

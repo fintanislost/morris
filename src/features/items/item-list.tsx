@@ -37,19 +37,20 @@ const TYPE_BADGE_VARIANT: Record<string, "default" | "sage" | "blush" | "amber">
   tool_machine: "secondary" as any,
 };
 
-export function ItemList() {
+export function ItemList({ filterParams }: { filterParams?: string }) {
   const [items, setItems] = useState<ItemSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/items")
+    const url = filterParams ? `/api/items?${filterParams}` : "/api/items";
+    fetch(url)
       .then((r) => r.json())
       .then((data) => {
         setItems(data.items ?? []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, []);
+  }, [filterParams]);
 
   if (loading) {
     return (

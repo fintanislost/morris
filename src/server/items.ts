@@ -6,7 +6,7 @@ import {
   storageLocation,
   type Item,
 } from "@/lib/db/schema";
-import { eq, and, sql, exists } from "drizzle-orm";
+import { eq, and, or, like, sql, exists } from "drizzle-orm";
 import type { CreateItemInput, UpdateItemInput } from "@/lib/validations/item";
 
 const DEFAULT_USER_ID = "user_default";
@@ -21,25 +21,106 @@ export type ItemWithRelations = Item & {
   }[];
 };
 
-export function listItems(filters?: {
-  itemType?: string;
-  brand?: string;
-  locationId?: string;
+export type ItemFilters = {
+  itemType?: string | string[];
+  brand?: string | string[];
+  locationId?: string | string[];
+  colorFamily?: string | string[];
   hasSentiments?: boolean;
-}): ItemWithRelations[] {
+  tag?: string;
+};
+
+export function getFilterOptions() {
+  const items_ = db
+    .select()
+    .from(item)
+    .where(
+      and(eq(item.userId, DEFAULT_USER_ID), eq(item.isArchived, false)),
+    )
+    .all();
+
+  const types = new Set<string>();
+  const brands = new Set<string>();
+  const colors = new Set<string>();
+  const locations = new Set<string>();
+  const tags = new Set<string>();
+
+  for (const i of items_) {
+    types.add(i.itemType);
+    if (i.brand) brands.add(i.brand);
+    if (i.colorFamily) colors.add(i.colorFamily);
+    if (i.storageLocationId) locations.add(i.storageLocationId);
+    for (const t of JSON.parse(i.themeTags || "[]") as string[]) tags.add(t);
+    for (const t of JSON.parse(i.occasionTags || "[]") as string[]) tags.add(t);
+  }
+
+  // Get location names
+  const locRows = db
+    .select({ id: storageLocation.id, name: storageLocation.name })
+    .from(storageLocation)
+    .where(eq(storageLocation.userId, DEFAULT_USER_ID))
+    .all();
+  const locMap = new Map(locRows.map((l) => [l.id, l.name]));
+
+  return {
+    itemTypes: [...types].sort(),
+    brands: [...brands].sort(),
+    colorFamilies: [...colors].sort(),
+    locations: [...locations]
+      .map((id) => ({ id, name: locMap.get(id) ?? id }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    tags: [...tags].sort(),
+  };
+}
+
+export function listItems(filters?: ItemFilters): ItemWithRelations[] {
   const conditions = [
     eq(item.userId, DEFAULT_USER_ID),
     eq(item.isArchived, false),
   ];
 
+  // Multi-value filters use OR within, AND across
   if (filters?.itemType) {
-    conditions.push(eq(item.itemType, filters.itemType));
+    const vals = Array.isArray(filters.itemType) ? filters.itemType : [filters.itemType];
+    if (vals.length === 1) {
+      conditions.push(eq(item.itemType, vals[0]));
+    } else if (vals.length > 1) {
+      conditions.push(or(...vals.map((v) => eq(item.itemType, v)))!);
+    }
   }
   if (filters?.brand) {
-    conditions.push(eq(item.brand, filters.brand));
+    const vals = Array.isArray(filters.brand) ? filters.brand : [filters.brand];
+    if (vals.length === 1) {
+      conditions.push(eq(item.brand, vals[0]));
+    } else if (vals.length > 1) {
+      conditions.push(or(...vals.map((v) => eq(item.brand, v)))!);
+    }
   }
   if (filters?.locationId) {
-    conditions.push(eq(item.storageLocationId, filters.locationId));
+    const vals = Array.isArray(filters.locationId) ? filters.locationId : [filters.locationId];
+    if (vals.length === 1) {
+      conditions.push(eq(item.storageLocationId, vals[0]));
+    } else if (vals.length > 1) {
+      conditions.push(or(...vals.map((v) => eq(item.storageLocationId, v)))!);
+    }
+  }
+  if (filters?.colorFamily) {
+    const vals = Array.isArray(filters.colorFamily) ? filters.colorFamily : [filters.colorFamily];
+    if (vals.length === 1) {
+      conditions.push(eq(item.colorFamily, vals[0]));
+    } else if (vals.length > 1) {
+      conditions.push(or(...vals.map((v) => eq(item.colorFamily, v)))!);
+    }
+  }
+  if (filters?.tag) {
+    const pattern = `%${filters.tag}%`;
+    conditions.push(
+      or(
+        like(item.themeTags, pattern),
+        like(item.occasionTags, pattern),
+        like(item.cardFormatTags, pattern),
+      )!,
+    );
   }
   if (filters?.hasSentiments) {
     conditions.push(
