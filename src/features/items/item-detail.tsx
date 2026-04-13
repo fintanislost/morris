@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { SentimentOcrModal } from "@/features/items/sentiment-ocr";
 import {
   ITEM_TYPE_LABELS,
   RELATIONSHIP_TYPE_LABELS,
@@ -58,6 +59,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
   >([]);
   const [relTargetId, setRelTargetId] = useState("");
   const [relType, setRelType] = useState<string>("");
+  const [showOcrModal, setShowOcrModal] = useState(false);
 
   useEffect(() => {
     loadItem();
@@ -308,7 +310,26 @@ export function ItemDetail({ itemId }: { itemId: string }) {
       )}
 
       {/* ── Sentiments ────────────────────────────────── */}
-      <Section title="Sentiments">
+      <Section
+        title="Sentiments"
+        action={
+          <Button variant="outline" size="sm" onClick={() => setShowOcrModal(true)}>
+            Scan Sentiments
+          </Button>
+        }
+      >
+
+      {showOcrModal && (
+        <SentimentOcrModal
+          itemId={itemId}
+          onComplete={() => {
+            setShowOcrModal(false);
+            loadItem();
+          }}
+          onClose={() => setShowOcrModal(false)}
+        />
+      )}
+
         {item.sentiments.length === 0 ? (
           <p className="text-sm text-stone italic">
             No sentiments added yet. Add the phrases from this stamp set to make
