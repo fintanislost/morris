@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
+import { PackagingScanModal, type PackagingResult } from "@/features/items/packaging-scan";
 import {
   ITEM_TYPES,
   ITEM_TYPE_LABELS,
@@ -50,6 +51,7 @@ export function ItemForm({ initialData }: ItemFormProps) {
   const [occasionTags, setOccasionTags] = useState<string[]>(
     initialData?.occasionTags ? JSON.parse(initialData.occasionTags) : [],
   );
+  const [showPackagingScan, setShowPackagingScan] = useState(false);
   const [duplicates, setDuplicates] = useState<
     { id: string; name: string; brand: string | null; score: number }[]
   >([]);
@@ -129,6 +131,45 @@ export function ItemForm({ initialData }: ItemFormProps) {
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
           {error}
         </div>
+      )}
+
+      {/* ── Scan Packaging ──────────────────────────────── */}
+      {!isEdit && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowPackagingScan(true)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-1">
+            <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+            <circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+          </svg>
+          Scan Packaging
+        </Button>
+      )}
+
+      {showPackagingScan && (
+        <PackagingScanModal
+          onApply={(fields: PackagingResult) => {
+            setShowPackagingScan(false);
+            // Fill form fields by setting input values
+            const form = document.querySelector("form");
+            if (!form) return;
+            const setVal = (name: string, val: string) => {
+              const el = form.querySelector<HTMLInputElement>(`#${name}`);
+              if (el && val) {
+                const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+                setter?.call(el, val);
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+                el.dispatchEvent(new Event("change", { bubbles: true }));
+              }
+            };
+            setVal("name", fields.name);
+            setVal("brand", fields.brand);
+            setVal("sku", fields.sku);
+          }}
+          onClose={() => setShowPackagingScan(false)}
+        />
       )}
 
       {/* ── Essentials ─────────────────────────────────── */}
