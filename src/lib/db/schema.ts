@@ -286,6 +286,26 @@ export const shoppingListItem = sqliteTable("shopping_list_item", {
     .default(sql`(datetime('now'))`),
 });
 
+export const colorPalette = sqliteTable(
+  "color_palette",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    colors: text("colors").notNull().default("[]"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [index("idx_palette_user").on(table.userId)],
+);
+
 // ── Type exports for row inference ─────────────────────────────────────────
 
 export type AppUser = typeof appUser.$inferSelect;
@@ -296,3 +316,4 @@ export type ItemRelationship = typeof itemRelationship.$inferSelect;
 export type Project = typeof project.$inferSelect;
 export type ProjectItem = typeof projectItem.$inferSelect;
 export type ShoppingListItem = typeof shoppingListItem.$inferSelect;
+export type ColorPalette = typeof colorPalette.$inferSelect;

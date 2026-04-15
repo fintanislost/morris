@@ -139,6 +139,17 @@ function seed() {
     CREATE INDEX IF NOT EXISTS idx_project_user ON project(user_id);
     CREATE INDEX IF NOT EXISTS idx_project_item_project ON project_item(project_id);
     CREATE INDEX IF NOT EXISTS idx_project_item_item ON project_item(item_id);
+
+    CREATE TABLE IF NOT EXISTS color_palette (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT,
+      colors TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_palette_user ON color_palette(user_id);
   `);
 
   // Default user
