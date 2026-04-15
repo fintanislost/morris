@@ -15,6 +15,7 @@ type LocationInfo = {
   id: string;
   name: string;
   note: string | null;
+  labelCode: string | null;
 };
 
 export default function LocationDetailPage({
@@ -25,17 +26,20 @@ export default function LocationDetailPage({
   const { id } = use(params);
   const [location, setLocation] = useState<LocationInfo | null>(null);
   const [items, setItems] = useState<ItemSummary[]>([]);
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       fetch(`/api/items?locationId=${id}`).then((r) => r.json()),
       fetch("/api/locations").then((r) => r.json()),
-    ]).then(([itemsData, locsData]) => {
+      fetch("/api/locations/labels").then((r) => r.json()),
+    ]).then(([itemsData, locsData, labelsData]) => {
       setItems(itemsData.items ?? []);
-      // Find the location in the tree
       const loc = findLocation(locsData.locations ?? [], id);
       setLocation(loc);
+      const label = (labelsData.labels ?? []).find((l: any) => l.id === id);
+      if (label) setQrUrl(label.qrDataUrl);
       setLoading(false);
     });
   }, [id]);
@@ -70,8 +74,36 @@ export default function LocationDetailPage({
         )}
         <p className="text-sm text-stone mt-2">
           {items.length} item{items.length !== 1 ? "s" : ""} stored here
+          {location?.labelCode && (
+            <span className="ml-2 font-mono text-xs text-clay">
+              {location.labelCode}
+            </span>
+          )}
         </p>
       </div>
+
+      {/* QR Code */}
+      {qrUrl && (
+        <div className="flex items-start gap-4 rounded-xl border border-rule bg-card p-4 shadow-card">
+          <img
+            src={qrUrl}
+            alt={`QR code for ${location?.name}`}
+            className="w-24 h-24"
+          />
+          <div className="flex-1">
+            <p className="text-sm text-clay">
+              Scan this QR code to quickly find items at this location.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-linen px-3 py-1.5 text-xs font-medium text-walnut hover:bg-parchment transition-colors cursor-pointer"
+            >
+              Print Label
+            </button>
+          </div>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <p className="text-sm text-stone italic py-8 text-center">
@@ -107,7 +139,7 @@ export default function LocationDetailPage({
 
 function findLocation(locs: any[], id: string): LocationInfo | null {
   for (const loc of locs) {
-    if (loc.id === id) return { id: loc.id, name: loc.name, note: loc.note };
+    if (loc.id === id) return { id: loc.id, name: loc.name, note: loc.note, labelCode: loc.labelCode ?? null };
     if (loc.children) {
       const found = findLocation(loc.children, id);
       if (found) return found;

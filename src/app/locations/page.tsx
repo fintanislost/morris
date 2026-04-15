@@ -94,12 +94,20 @@ export default function LocationsPage() {
             carts.
           </p>
         </div>
-        <Button
-          variant={showForm ? "outline" : "default"}
-          onClick={() => setShowForm((v) => !v)}
-        >
-          {showForm ? "Cancel" : "Add Location"}
-        </Button>
+        <div className="flex gap-2">
+          <a
+            href="/locations/labels"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-card px-3 py-2 text-xs font-medium text-clay shadow-sm hover:bg-linen transition-colors"
+          >
+            Print All Labels
+          </a>
+          <Button
+            variant={showForm ? "outline" : "default"}
+            onClick={() => setShowForm((v) => !v)}
+          >
+            {showForm ? "Cancel" : "Add Location"}
+          </Button>
+        </div>
       </div>
 
       {showForm && (

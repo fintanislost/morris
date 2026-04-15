@@ -56,7 +56,9 @@ export function createLocation(input: CreateLocationInput) {
       name: input.name,
       parentId: input.parentId ?? null,
       note: input.note ?? null,
-      labelCode: input.labelCode ?? null,
+      labelCode:
+        input.labelCode ??
+        `LOC-${crypto.randomUUID().replace(/-/g, "").slice(0, 4).toUpperCase()}`,
       createdAt: now,
       updatedAt: now,
     })
