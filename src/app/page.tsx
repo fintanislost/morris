@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { ItemList } from "@/features/items/item-list";
+import { BatchEditBar } from "@/features/items/batch-edit-bar";
 import {
   FilterPanel,
   EMPTY_FILTERS,
@@ -25,6 +26,25 @@ export default function HomePage() {
       .then((r) => r.json())
       .then(setOptions);
   }, []);
+
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  function exitBatchMode() {
+    setBatchMode(false);
+    setSelectedIds(new Set());
+    setRefreshKey((k) => k + 1);
+  }
 
   // Build query params from active filters
   const params = new URLSearchParams();
@@ -69,6 +89,17 @@ export default function HomePage() {
           >
             Import
           </a>
+          <button
+            type="button"
+            onClick={() => setBatchMode((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium shadow-sm transition-colors cursor-pointer ${
+              batchMode
+                ? "border-terracotta/30 bg-terracotta/10 text-terracotta"
+                : "border-rule bg-card text-clay hover:bg-linen"
+            }`}
+          >
+            {batchMode ? "Cancel Select" : "Select"}
+          </button>
           <a
             href="/items/new"
             className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-all hover:bg-terracotta-deep active:scale-[0.98]"
@@ -87,7 +118,17 @@ export default function HomePage() {
         />
       )}
 
-      <ItemList filterParams={filterParams} />
+      <ItemList
+        key={refreshKey}
+        filterParams={filterParams}
+        batchMode={batchMode}
+        selectedIds={selectedIds}
+        onToggleSelect={toggleSelect}
+      />
+
+      {batchMode && (
+        <BatchEditBar selectedIds={[...selectedIds]} onDone={exitBatchMode} />
+      )}
     </div>
   );
 }

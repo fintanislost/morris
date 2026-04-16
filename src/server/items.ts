@@ -6,7 +6,7 @@ import {
   storageLocation,
   type Item,
 } from "@/lib/db/schema";
-import { eq, and, or, like, sql, exists } from "drizzle-orm";
+import { eq, and, or, like, sql, exists, inArray } from "drizzle-orm";
 import { fuzzyScore } from "@/lib/fuzzy-match";
 import type { CreateItemInput, UpdateItemInput } from "@/lib/validations/item";
 
@@ -278,6 +278,41 @@ export function archiveItem(id: string): boolean {
     .run();
 
   return result.changes > 0;
+}
+
+export function batchUpdateItems(
+  ids: string[],
+  updates: Partial<UpdateItemInput>,
+): number {
+  if (ids.length === 0) return 0;
+
+  const now = new Date().toISOString();
+  const dbUpdates: Record<string, unknown> = { updatedAt: now };
+
+  if (updates.storageLocationId !== undefined)
+    dbUpdates.storageLocationId = updates.storageLocationId ?? null;
+  if (updates.colorFamily !== undefined)
+    dbUpdates.colorFamily = updates.colorFamily ?? null;
+  if (updates.brand !== undefined)
+    dbUpdates.brand = updates.brand ?? null;
+
+  // Handle archive as a special case
+  if ((updates as any).isArchived !== undefined) {
+    dbUpdates.isArchived = (updates as any).isArchived;
+  }
+
+  const result = db
+    .update(item)
+    .set(dbUpdates)
+    .where(
+      and(
+        inArray(item.id, ids),
+        eq(item.userId, DEFAULT_USER_ID),
+      ),
+    )
+    .run();
+
+  return result.changes;
 }
 
 /** Batch-load all enrichment data in 4 queries instead of N*5 per-item queries. */

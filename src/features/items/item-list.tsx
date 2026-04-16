@@ -37,7 +37,17 @@ const TYPE_BADGE_VARIANT: Record<string, "default" | "sage" | "blush" | "amber">
   tool_machine: "secondary" as any,
 };
 
-export function ItemList({ filterParams }: { filterParams?: string }) {
+export function ItemList({
+  filterParams,
+  batchMode,
+  selectedIds,
+  onToggleSelect,
+}: {
+  filterParams?: string;
+  batchMode?: boolean;
+  selectedIds?: Set<string>;
+  onToggleSelect?: (id: string) => void;
+}) {
   const [items, setItems] = useState<ItemSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -93,13 +103,40 @@ export function ItemList({ filterParams }: { filterParams?: string }) {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((item, index) => (
-        <a
+      {items.map((item, index) => {
+        const isSelected = batchMode && selectedIds?.has(item.id);
+        const Wrapper = batchMode ? "div" : "a";
+        const wrapperProps = batchMode
+          ? {
+              onClick: () => onToggleSelect?.(item.id),
+              className: `card-interactive group flex flex-col rounded-xl border bg-card p-5 shadow-card animate-fade-in-up cursor-pointer ${
+                isSelected ? "border-terracotta ring-2 ring-terracotta/20" : "border-rule"
+              }`,
+            }
+          : {
+              href: `/items/${item.id}`,
+              className:
+                "card-interactive group flex flex-col rounded-xl border border-rule bg-card p-5 shadow-card animate-fade-in-up",
+            };
+
+        return (
+        <Wrapper
           key={item.id}
-          href={`/items/${item.id}`}
-          className="card-interactive group flex flex-col rounded-xl border border-rule bg-card p-5 shadow-card animate-fade-in-up"
+          {...(wrapperProps as any)}
           style={{ animationDelay: `${index * 50}ms` }}
         >
+          {/* Batch checkbox */}
+          {batchMode && (
+            <div className="flex justify-end -mt-1 -mr-1 mb-1">
+              <input
+                type="checkbox"
+                checked={isSelected ?? false}
+                readOnly
+                className="rounded border-rule text-terracotta focus:ring-terracotta w-4 h-4"
+              />
+            </div>
+          )}
+
           {/* Thumbnail */}
           {item.primaryImageUrl && (
             <div className="rounded-lg overflow-hidden -mx-5 -mt-5 mb-3">
@@ -163,8 +200,9 @@ export function ItemList({ filterParams }: { filterParams?: string }) {
               </span>
             )}
           </div>
-        </a>
-      ))}
+        </Wrapper>
+        );
+      })}
     </div>
   );
 }
