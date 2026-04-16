@@ -140,6 +140,30 @@ function seed() {
     CREATE INDEX IF NOT EXISTS idx_project_item_project ON project_item(project_id);
     CREATE INDEX IF NOT EXISTS idx_project_item_item ON project_item(item_id);
 
+    CREATE TABLE IF NOT EXISTS project_template (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_template_user ON project_template(user_id);
+
+    CREATE TABLE IF NOT EXISTS project_template_item (
+      id TEXT PRIMARY KEY,
+      template_id TEXT NOT NULL REFERENCES project_template(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      quantity_required REAL,
+      quantity_unit TEXT,
+      note TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_template_item_template ON project_template_item(template_id);
+    CREATE INDEX IF NOT EXISTS idx_template_item_item ON project_template_item(item_id);
+
     CREATE TABLE IF NOT EXISTS color_palette (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,

@@ -12,6 +12,13 @@ export default function ProjectsPage() {
             Plan your cards and see what you need.
           </p>
         </div>
+        <div className="flex gap-2">
+        <a
+          href="/templates"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-card px-3 py-2 text-xs font-medium text-clay shadow-sm hover:bg-linen transition-colors"
+        >
+          Templates
+        </a>
         <a
           href="/projects/new"
           className="inline-flex items-center gap-2 rounded-lg bg-terracotta px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-all hover:bg-terracotta-deep active:scale-[0.98]"
@@ -19,6 +26,7 @@ export default function ProjectsPage() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>
           New Project
         </a>
+        </div>
       </div>
       <ProjectList />
     </div>

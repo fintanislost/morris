@@ -306,6 +306,52 @@ export const colorPalette = sqliteTable(
   (table) => [index("idx_palette_user").on(table.userId)],
 );
 
+export const projectTemplate = sqliteTable(
+  "project_template",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [index("idx_template_user").on(table.userId)],
+);
+
+export const projectTemplateItem = sqliteTable(
+  "project_template_item",
+  {
+    id: text("id").primaryKey(),
+    templateId: text("template_id")
+      .notNull()
+      .references(() => projectTemplate.id, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => item.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    quantityRequired: real("quantity_required"),
+    quantityUnit: text("quantity_unit"),
+    note: text("note"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [
+    index("idx_template_item_template").on(table.templateId),
+    index("idx_template_item_item").on(table.itemId),
+  ],
+);
+
 // ── Type exports for row inference ─────────────────────────────────────────
 
 export type AppUser = typeof appUser.$inferSelect;
@@ -317,3 +363,5 @@ export type Project = typeof project.$inferSelect;
 export type ProjectItem = typeof projectItem.$inferSelect;
 export type ShoppingListItem = typeof shoppingListItem.$inferSelect;
 export type ColorPalette = typeof colorPalette.$inferSelect;
+export type ProjectTemplate = typeof projectTemplate.$inferSelect;
+export type ProjectTemplateItem = typeof projectTemplateItem.$inferSelect;

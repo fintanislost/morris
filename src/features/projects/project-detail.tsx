@@ -188,6 +188,20 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
     router.push("/projects");
   }
 
+  async function handleSaveAsTemplate() {
+    const name = prompt("Template name:", project?.title ?? "");
+    if (!name) return;
+    const res = await fetch("/api/templates/save-from-project", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId, name }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      router.push(`/templates/${data.id}`);
+    }
+  }
+
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse-gentle max-w-4xl">
@@ -238,6 +252,9 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
           )}
         </div>
         <div className="flex gap-2 shrink-0">
+          <Button variant="outline" size="sm" onClick={handleSaveAsTemplate}>
+            Save as Template
+          </Button>
           <Button variant="outline" size="sm" onClick={() => router.push(`/projects/${projectId}/edit`)}>
             Edit
           </Button>
