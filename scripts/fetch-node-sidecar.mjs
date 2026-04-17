@@ -8,23 +8,51 @@
  *   node scripts/fetch-node-sidecar.mjs --target <triple> # explicit
  *
  * Idempotent: a sidecar ".version" file records what's installed.
+ * Throws if neither --target nor the host platform is recognised.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 const NODE_VERSION = "v22.14.0";
 
+// Derived so that bumping NODE_VERSION is the only change required.
+const v = NODE_VERSION;
 const TARGETS = {
-  "x86_64-unknown-linux-gnu":   { archive: "node-v22.14.0-linux-x64.tar.xz",    member: "node-v22.14.0-linux-x64/bin/node",    out: "node",     sidecarExt: "" },
-  "aarch64-unknown-linux-gnu":  { archive: "node-v22.14.0-linux-arm64.tar.xz",  member: "node-v22.14.0-linux-arm64/bin/node",  out: "node",     sidecarExt: "" },
-  "x86_64-apple-darwin":        { archive: "node-v22.14.0-darwin-x64.tar.xz",   member: "node-v22.14.0-darwin-x64/bin/node",   out: "node",     sidecarExt: "" },
-  "aarch64-apple-darwin":       { archive: "node-v22.14.0-darwin-arm64.tar.xz", member: "node-v22.14.0-darwin-arm64/bin/node", out: "node",     sidecarExt: "" },
-  "x86_64-pc-windows-msvc":     { archive: "node-v22.14.0-win-x64.zip",         member: "node-v22.14.0-win-x64/node.exe",      out: "node.exe", sidecarExt: ".exe" },
+  "x86_64-unknown-linux-gnu":  { archive: `node-${v}-linux-x64.tar.xz`,    member: `node-${v}-linux-x64/bin/node`,    sidecarExt: "" },
+  "aarch64-unknown-linux-gnu": { archive: `node-${v}-linux-arm64.tar.xz`,  member: `node-${v}-linux-arm64/bin/node`,  sidecarExt: "" },
+  "x86_64-apple-darwin":       { archive: `node-${v}-darwin-x64.tar.xz`,   member: `node-${v}-darwin-x64/bin/node`,   sidecarExt: "" },
+  "aarch64-apple-darwin":      { archive: `node-${v}-darwin-arm64.tar.xz`, member: `node-${v}-darwin-arm64/bin/node`, sidecarExt: "" },
+  "x86_64-pc-windows-msvc":    { archive: `node-${v}-win-x64.zip`,         member: `node-${v}-win-x64/node.exe`,      sidecarExt: ".exe" },
 };
+
+function moveFile(src, dest) {
+  try {
+    renameSync(src, dest);
+  } catch (err) {
+    if (err && err.code === "EXDEV") {
+      copyFileSync(src, dest);
+      unlinkSync(src);
+    } else {
+      throw err;
+    }
+  }
+}
 
 function hostTriple() {
   const plat = process.platform;
@@ -41,14 +69,7 @@ async function download(url, dest) {
   console.log(`[fetch-node] GET ${url}`);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Download failed ${res.status}: ${url}`);
-  const out = createWriteStream(dest);
-  const reader = res.body.getReader();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    out.write(value);
-  }
-  await new Promise((resolve) => out.end(resolve));
+  await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
 }
 
 function extractArchive(archive, member, outPath) {
@@ -62,10 +83,8 @@ function extractArchive(archive, member, outPath) {
   // Preserve exec bits — tar usually does, but be explicit.
   if (process.platform !== "win32") spawnSync("chmod", ["+x", extracted]);
   mkdirSync(path.dirname(outPath), { recursive: true });
-  // Cross-platform move
-  const mv = process.platform === "win32" ? "move" : "mv";
-  const mvRes = spawnSync(mv, [extracted, outPath], { shell: process.platform === "win32" });
-  if (mvRes.status !== 0) throw new Error(`Failed to move ${extracted} to ${outPath}`);
+  // Cross-platform move with EXDEV fallback (cross-device on Windows CI).
+  moveFile(extracted, outPath);
   rmSync(tmp, { recursive: true, force: true });
 }
 
