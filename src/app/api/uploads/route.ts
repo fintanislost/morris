@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { getUploadsDir } from "./_lib";
 
-const UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -12,8 +12,9 @@ const ALLOWED_TYPES = new Set([
 ]);
 
 function ensureUploadsDir() {
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const dir = getUploadsDir();
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
 }
 
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
       }
 
       const filename = generateFilename(extensionForType(type));
-      fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+      fs.writeFileSync(path.join(getUploadsDir(), filename), buffer);
 
       return NextResponse.json({ url: `/uploads/${filename}` }, { status: 201 });
     } catch (e: any) {
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const filename = generateFilename(extensionForType(file.type));
-    fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+    fs.writeFileSync(path.join(getUploadsDir(), filename), buffer);
 
     return NextResponse.json({ url: `/uploads/${filename}` }, { status: 201 });
   }
