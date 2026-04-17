@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ValueCombobox } from "@/components/ui/value-combobox";
 
 type Location = {
   id: string;
@@ -17,9 +18,8 @@ export default function LocationsPage() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newParentId, setNewParentId] = useState("");
-  const [newNote, setNewNote] = useState("");
+  const [locationFormKey, setLocationFormKey] = useState(0);
+  const [submittingLocation, setSubmittingLocation] = useState(false);
 
   useEffect(() => {
     loadLocations();
@@ -37,23 +37,34 @@ export default function LocationsPage() {
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
-    if (!newName.trim()) return;
-
-    await fetch("/api/locations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newName,
-        parentId: newParentId || undefined,
-        note: newNote || undefined,
-      }),
-    });
-
-    setNewName("");
-    setNewParentId("");
-    setNewNote("");
-    setShowForm(false);
-    loadLocations();
+    if (submittingLocation) return;
+    const form = e.currentTarget as HTMLFormElement;
+    const data = new FormData(form);
+    const name = ((data.get("name") as string) ?? "").trim();
+    if (!name) return;
+    const parentId = ((data.get("parentId") as string) ?? "").trim();
+    const note = ((data.get("note") as string) ?? "").trim();
+    setSubmittingLocation(true);
+    try {
+      const res = await fetch("/api/locations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          parentId: parentId || undefined,
+          note: note || undefined,
+        }),
+      });
+      if (!res.ok) return;
+      form.reset();
+      setLocationFormKey((k) => k + 1);
+      setShowForm(false);
+      loadLocations();
+    } catch {
+      return;
+    } finally {
+      setSubmittingLocation(false);
+    }
   }
 
   function flattenForSelect(
@@ -116,23 +127,23 @@ export default function LocationsPage() {
           className="rounded-xl border border-rule bg-card p-5 shadow-card space-y-4 animate-slide-down"
         >
           <div className="space-y-2">
-            <Label htmlFor="locName">
+            <Label htmlFor="location-name">
               Name <span className="text-terracotta">*</span>
             </Label>
-            <Input
-              id="locName"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+            <ValueCombobox
+              key={locationFormKey}
+              id="location-name"
+              name="name"
+              field="locationName"
               placeholder="e.g. Stamp Binder 1"
-              required
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="locParent">Parent Location</Label>
             <select
               id="locParent"
-              value={newParentId}
-              onChange={(e) => setNewParentId(e.target.value)}
+              name="parentId"
+              defaultValue=""
               className="input-base flex h-10 w-full rounded-lg bg-warm-white px-3 py-2 text-sm text-espresso"
             >
               <option value="">None (top level)</option>
@@ -147,12 +158,13 @@ export default function LocationsPage() {
             <Label htmlFor="locNote">Note</Label>
             <Input
               id="locNote"
-              value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
+              name="note"
               placeholder="Optional description"
             />
           </div>
-          <Button type="submit">Create Location</Button>
+          <Button type="submit" disabled={submittingLocation}>
+            Create Location
+          </Button>
         </form>
       )}
 
