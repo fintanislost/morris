@@ -55,6 +55,13 @@ export function TagInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const fetchSeq = useRef(0);
+  // Mirror `value` into a ref so the fetch effect can read the latest
+  // applied-tags list without having `value` in its dep array. Including
+  // `value` there would re-run the effect on every chip add and is fragile.
+  const appliedRef = useRef<string[]>(value);
+  useEffect(() => {
+    appliedRef.current = value;
+  }, [value]);
 
   function addTag(text: string) {
     const trimmed = text.trim().toLowerCase();
@@ -85,7 +92,9 @@ export function TagInput({
         .then((r) => (r.ok ? r.json() : { suggestions: [] }))
         .then((data: { suggestions?: Suggestion[] }) => {
           if (fetchSeq.current !== seq) return; // stale
-          const applied = new Set(value.map((v) => v.toLowerCase()));
+          const applied = new Set(
+            appliedRef.current.map((v) => v.toLowerCase()),
+          );
           setSuggestions(
             (data.suggestions ?? []).filter(
               (s) => !applied.has(s.value.toLowerCase()),
@@ -98,7 +107,7 @@ export function TagInput({
         });
     }, 120);
     return () => clearTimeout(t);
-  }, [suggestField, input, open, value, setHighlight]);
+  }, [suggestField, input, open, setHighlight]);
 
   // Close the dropdown when the user clicks outside the wrapper.
   useEffect(() => {
@@ -218,7 +227,15 @@ export function TagInput({
         id={id}
         type="text"
         value={input}
-        onChange={(e) => setInput(e.target.value)}
+        onChange={(e) => {
+          setInput(e.target.value);
+          // Reset highlight synchronously on each keystroke. Otherwise a
+          // stale index (e.g. highlight=3 while a shorter, post-debounce
+          // list lands) can cause Enter to fall through to the raw typed
+          // text instead of the user's intended selection.
+          setHighlight(-1);
+          if (suggestField) setOpen(true);
+        }}
         onKeyDown={handleKeyDown}
         onFocus={() => {
           if (suggestField) setOpen(true);

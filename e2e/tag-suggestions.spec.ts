@@ -35,6 +35,16 @@ test.describe("Tag suggestions", () => {
     await input.press("Enter");            // adds "floral" chip
     await input.fill("flo");
 
+    // Wait for the debounced fetch to resolve before asserting the filter.
+    // Seed only contains "floral" as a flo*-prefixed tag, so once that is
+    // applied the suggestions list is empty — but the Add-row always renders
+    // while the input is non-empty. Waiting on the Add-row confirms the
+    // listbox has rendered post-fetch and the assertion is no longer vacuous.
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: /Add.*flo/ }),
+    ).toBeVisible();
+
     const options = page.getByRole("option");
     await expect(options.filter({ hasText: /^floral$/ })).toHaveCount(0);
   });
