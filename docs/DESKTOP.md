@@ -24,7 +24,7 @@ On first launch the sidecar auto-seeds a fresh SQLite database (guarded by `MORR
 
 - Node.js 22+, pnpm 10+
 - Rust toolchain (install via <https://rustup.rs>)
-- `node` on the end user's `PATH` — the Rust spawner calls `node <bundled-server>/server.js`. Future work: bundle Node.js itself. Override location with `MORRIS_NODE_BIN=/path/to/node`.
+- **No host Node required.** Morris bundles its own Node.js (22 LTS) via Tauri's external-binary mechanism — end users install one `.msi` / `.dmg` / `.AppImage` and the runtime ships inside. For local development or troubleshooting, set `MORRIS_NODE_BIN=/path/to/node` to bypass the bundled binary.
 - Linux build deps: `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`, `librsvg` (Arch names; Debian/Ubuntu names are `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`)
 - macOS: Xcode Command Line Tools
 - Windows: WebView2 runtime (pre-installed on Windows 11)
@@ -93,5 +93,10 @@ Follow-up optimization work: `--cpu/--os` filters on the sidecar `npm install`, 
 - First launch pause (~2 minutes) on a clean machine compiles Rust code the first time.
 - Code signing not configured — desktop OSes warn on first launch.
 - Auto-updater not configured.
-- System `node` is required at runtime. Future work ships Node as a Tauri external binary so no host install is needed.
 - On Linux the app defaults `WEBKIT_DISABLE_DMABUF_RENDERER=1` because WebKitGTK's DMA-BUF renderer fails to allocate GBM buffers on several Wayland + GPU-driver combinations, leaving the window blank. Override by exporting `WEBKIT_DISABLE_DMABUF_RENDERER=0` if you want the accelerated path.
+
+## Releases
+
+Pushing a `v*` tag triggers `.github/workflows/release.yml`, which builds Windows / macOS / Linux installers and attaches them to a **draft** GitHub release. Review the draft before publishing.
+
+See [docs/RELEASING.md](RELEASING.md) for the cut-a-release runbook.
