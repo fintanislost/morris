@@ -435,6 +435,7 @@ export function ItemForm({ initialData }: ItemFormProps) {
             id="themeTags"
             value={themeTags}
             onChange={setThemeTags}
+            suggestField="themeTag"
             placeholder="Type a tag and press Enter — e.g. floral"
           />
           <p className="text-xs text-stone">
@@ -448,6 +449,7 @@ export function ItemForm({ initialData }: ItemFormProps) {
             id="occasionTags"
             value={occasionTags}
             onChange={setOccasionTags}
+            suggestField="occasionTag"
             placeholder="Type a tag and press Enter — e.g. birthday"
           />
         </div>
