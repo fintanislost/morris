@@ -54,6 +54,10 @@ function moveFile(src, dest) {
   }
 }
 
+/**
+ * @returns {string} Rust target triple for the current host.
+ * @throws {Error} If the host platform / arch combination is not in TARGETS.
+ */
 function hostTriple() {
   const plat = process.platform;
   const arch = process.arch;
