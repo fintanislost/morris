@@ -66,6 +66,7 @@ tsconfig.tsbuildinfo
 # Tauri
 src-tauri/target/
 src-tauri/gen/
+# Bundled Node sidecar — fetched at build time, never committed
 src-tauri/binaries/
 src-tauri/bundled-server/
 
