@@ -59,12 +59,51 @@ if (existsSync(publicDst)) rmSync(publicDst, { recursive: true, force: true });
 cpSync(publicSrc, publicDst, { recursive: true });
 console.log("[build-desktop] copied public/ → .next/standalone/public");
 
-// Mirror the finished standalone tree into src-tauri/bundled-server/ so
-// Tauri's `bundle.resources` glob can ship it inside the app bundle without
-// relying on `../` relative paths (which Tauri rewrites with `_up_` prefixes).
+// Build the self-contained deployment into src-tauri/bundled-server/ so
+// Tauri's `bundle.resources` glob can ship it inside the app bundle.
+//
+// Why not just `cp -a .next/standalone`? Because Tauri's bundler follows
+// symlinks when packaging resources — it copies the resolved directory of
+// `node_modules/next` but drops the `.pnpm/next@.../node_modules/styled-jsx`
+// sibling that Node needs for resolution, yielding
+//     Error: Cannot find module 'styled-jsx/package.json'
+// at first request. pnpm's symlinked layout only works in-place.
+//
+// Fix: run a fresh `npm install --omit=dev` against the standalone's own
+// package.json, producing a flat hoisted `node_modules/` with no symlinks.
+// Tauri can then ship it unchanged.
 const bundledDst = path.join(projectRoot, "src-tauri", "bundled-server");
 if (existsSync(bundledDst)) rmSync(bundledDst, { recursive: true, force: true });
+
+// 1. Copy the non-node_modules bits (server.js, .next/, public/, package.json).
 cpSync(standaloneDir, bundledDst, { recursive: true });
-console.log("[build-desktop] mirrored .next/standalone → src-tauri/bundled-server");
+rmSync(path.join(bundledDst, "node_modules"), { recursive: true, force: true });
+console.log(
+  "[build-desktop] copied .next/standalone → src-tauri/bundled-server (node_modules stripped)",
+);
+
+// 2. Rebuild node_modules with npm in a flat layout.
+const npmResult = spawnSync(
+  "npm",
+  [
+    "install",
+    "--omit=dev",
+    "--no-audit",
+    "--no-fund",
+    "--prefer-offline",
+  ],
+  {
+    cwd: bundledDst,
+    stdio: "inherit",
+    env: process.env,
+  },
+);
+if (npmResult.status !== 0) {
+  console.error("[build-desktop] npm install failed in bundled-server");
+  process.exit(npmResult.status ?? 1);
+}
+console.log(
+  "[build-desktop] installed production deps (flat layout) in src-tauri/bundled-server",
+);
 
 console.log("[build-desktop] done");
