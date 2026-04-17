@@ -49,7 +49,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Pin to the exact version bundled by scripts/fetch-node-sidecar.mjs.
+          # Keeping host + bundled Node identical avoids any prebuild-install /
+          # NODE_MODULE_VERSION drift for native addons like better-sqlite3.
+          node-version: '22.14.0'
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable

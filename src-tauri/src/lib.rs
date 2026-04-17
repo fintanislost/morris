@@ -273,7 +273,9 @@ fn spawn_via_tauri_shell(
                 CommandEvent::Error(err) => {
                     eprintln!("[morris:node] error: {}", err);
                 }
-                // Stdout + Terminated + others are intentionally discarded.
+                CommandEvent::Terminated(payload) => {
+                    eprintln!("[morris:node] process exited: {:?}", payload);
+                }
                 _ => {}
             }
         }

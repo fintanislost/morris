@@ -10,7 +10,7 @@
     {
       "identifier": "shell:allow-execute",
       "allow": [
-        { "name": "node", "sidecar": true, "args": true }
+        { "name": "node", "sidecar": true, "args": [] }
       ]
     }
   ]
