@@ -119,6 +119,7 @@ function sentimentCandidates(): { value: string; count: number }[] {
       and(
         eq(item.userId, DEFAULT_USER_ID),
         eq(item.isArchived, false),
+        ne(sentimentEntry.textOriginal, ""),
       ),
     )
     .groupBy(sentimentEntry.textOriginal)
@@ -133,9 +134,16 @@ function locationCandidates(): { value: string; count: number }[] {
   const rows = db
     .select({
       value: storageLocation.name,
-      count: sql<number>`count(*)`.as("count"),
+      count: sql<number>`count(${item.id})`.as("count"),
     })
     .from(storageLocation)
+    .leftJoin(
+      item,
+      and(
+        eq(item.storageLocationId, storageLocation.id),
+        eq(item.isArchived, false),
+      ),
+    )
     .where(eq(storageLocation.userId, DEFAULT_USER_ID))
     .groupBy(storageLocation.name)
     .all();
