@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.morris.app",
   "build": {
-    "frontendDist": "../.next/standalone",
+    "frontendDist": "./frontend",
     "devUrl": "http://localhost:3000",
     "beforeDevCommand": "pnpm dev",
     "beforeBuildCommand": "pnpm build:desktop"
@@ -13,8 +13,10 @@
     "windows": [
       {
         "title": "Morris",
-        "width": 800,
-        "height": 600,
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600,
         "resizable": true,
         "fullscreen": false
       }
@@ -26,6 +28,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": ["bundled-server/**/*"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

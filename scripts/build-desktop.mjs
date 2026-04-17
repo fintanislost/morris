@@ -59,4 +59,12 @@ if (existsSync(publicDst)) rmSync(publicDst, { recursive: true, force: true });
 cpSync(publicSrc, publicDst, { recursive: true });
 console.log("[build-desktop] copied public/ → .next/standalone/public");
 
+// Mirror the finished standalone tree into src-tauri/bundled-server/ so
+// Tauri's `bundle.resources` glob can ship it inside the app bundle without
+// relying on `../` relative paths (which Tauri rewrites with `_up_` prefixes).
+const bundledDst = path.join(projectRoot, "src-tauri", "bundled-server");
+if (existsSync(bundledDst)) rmSync(bundledDst, { recursive: true, force: true });
+cpSync(standaloneDir, bundledDst, { recursive: true });
+console.log("[build-desktop] mirrored .next/standalone → src-tauri/bundled-server");
+
 console.log("[build-desktop] done");
