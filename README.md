@@ -147,7 +147,7 @@ All endpoints are under `/api`. JSON request and response bodies.
 | `PATCH/DELETE` | `/api/project-items/:id` | Update/remove project item |
 | `POST` | `/api/projects/:id/generate-shopping-list` | Generate shopping list |
 | `GET` | `/api/shopping/check?q=&barcode=&sku=` | Duplicate check |
-| `POST` | `/api/import/csv` | CSV import |
+| `POST` | `/api/import/csv` | CSV import (see [docs/IMPORT.md](docs/IMPORT.md) for the schema) |
 | `GET` | `/api/export/items.csv` | CSV export |
 | `GET` | `/api/export/full.json` | JSON full backup |
 
