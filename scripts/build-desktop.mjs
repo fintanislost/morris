@@ -34,6 +34,9 @@ function run(cmd, args) {
 }
 
 const skipBuild = process.argv.includes("--no-build");
+const skipSidecarInstall =
+  process.argv.includes("--skip-sidecar-install") ||
+  process.env.MORRIS_SKIP_SIDECAR_INSTALL === "1";
 
 if (!skipBuild) {
   run("pnpm", ["build"]);
@@ -73,37 +76,51 @@ console.log("[build-desktop] copied public/ → .next/standalone/public");
 // package.json, producing a flat hoisted `node_modules/` with no symlinks.
 // Tauri can then ship it unchanged.
 const bundledDst = path.join(projectRoot, "src-tauri", "bundled-server");
-if (existsSync(bundledDst)) rmSync(bundledDst, { recursive: true, force: true });
 
-// 1. Copy the non-node_modules bits (server.js, .next/, public/, package.json).
-cpSync(standaloneDir, bundledDst, { recursive: true });
-rmSync(path.join(bundledDst, "node_modules"), { recursive: true, force: true });
-console.log(
-  "[build-desktop] copied .next/standalone → src-tauri/bundled-server (node_modules stripped)",
-);
+if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
+  // Refresh server.js, package.json, .next/, public/ but leave node_modules.
+  for (const entry of ["server.js", "package.json", ".next", "public"]) {
+    const src = path.join(standaloneDir, entry);
+    const dst = path.join(bundledDst, entry);
+    if (!existsSync(src)) continue;
+    if (existsSync(dst)) rmSync(dst, { recursive: true, force: true });
+    cpSync(src, dst, { recursive: true });
+  }
+  console.log(
+    "[build-desktop] refreshed bundled-server (node_modules reused; --skip-sidecar-install)",
+  );
+} else {
+  if (existsSync(bundledDst)) rmSync(bundledDst, { recursive: true, force: true });
 
-// 2. Rebuild node_modules with npm in a flat layout.
-const npmResult = spawnSync(
-  "npm",
-  [
-    "install",
-    "--omit=dev",
-    "--no-audit",
-    "--no-fund",
-    "--prefer-offline",
-  ],
-  {
-    cwd: bundledDst,
-    stdio: "inherit",
-    env: process.env,
-  },
-);
-if (npmResult.status !== 0) {
-  console.error("[build-desktop] npm install failed in bundled-server");
-  process.exit(npmResult.status ?? 1);
+  // 1. Copy the non-node_modules bits (server.js, .next/, public/, package.json).
+  cpSync(standaloneDir, bundledDst, { recursive: true });
+  rmSync(path.join(bundledDst, "node_modules"), { recursive: true, force: true });
+  console.log(
+    "[build-desktop] copied .next/standalone → src-tauri/bundled-server (node_modules stripped)",
+  );
+
+  // 2. Rebuild node_modules with npm in a flat layout.
+  const npmResult = spawnSync(
+    "npm",
+    [
+      "install",
+      "--omit=dev",
+      "--no-audit",
+      "--no-fund",
+    ],
+    {
+      cwd: bundledDst,
+      stdio: "inherit",
+      env: process.env,
+    },
+  );
+  if (npmResult.status !== 0) {
+    console.error("[build-desktop] npm install failed in bundled-server");
+    process.exit(npmResult.status ?? 1);
+  }
+  console.log(
+    "[build-desktop] installed production deps (flat layout) in src-tauri/bundled-server",
+  );
 }
-console.log(
-  "[build-desktop] installed production deps (flat layout) in src-tauri/bundled-server",
-);
 
 console.log("[build-desktop] done");

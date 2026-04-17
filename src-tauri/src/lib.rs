@@ -3,9 +3,12 @@
 //! In dev builds (`pnpm tauri:dev`) the window loads `devUrl` (the Next.js
 //! dev server started by `beforeDevCommand`) — no sidecar is spawned.
 //!
-//! In release builds the app launches a Node.js sidecar running the bundled
-//! `.next/standalone/server.js`, waits for `/api/health` to respond, then
-//! navigates the webview from the loading screen to `http://127.0.0.1:<port>`.
+//! In release builds the window stays hidden until the Node.js sidecar is
+//! ready; then Rust navigates the webview to `http://127.0.0.1:<port>` and
+//! shows the window. Avoiding a visible loading step means we don't need
+//! frontendDist to resolve at runtime (it previously rendered as a white
+//! screen because Tauri's initial webview URL never found an embedded
+//! index.html in the bundle).
 
 use std::sync::Mutex;
 
@@ -50,6 +53,19 @@ impl Drop for SidecarGuard {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // On recent Linux distros WebKitGTK's DMA-BUF renderer fails on some
+    // Wayland + GPU-driver combinations ("Failed to create GBM buffer of
+    // size …"), leaving the webview stuck on a blank frame. Disabling it
+    // forces WebKit back to its fallback renderer, which is slower per frame
+    // but actually paints. Users can re-enable explicitly if they prefer.
+    // https://github.com/tauri-apps/tauri/issues/9304
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // SAFETY: set_var is called before any thread could observe the
+        // environment — Tauri's webview hasn't started yet.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
+
     tauri::Builder::default()
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -62,6 +78,11 @@ pub fn run() {
 
             #[cfg(not(debug_assertions))]
             {
+                // Hide the window until the sidecar is reachable. This avoids
+                // showing the user a blank webview while Next.js boots.
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
                 start_sidecar(app.handle().clone())?;
             }
 
@@ -121,17 +142,34 @@ fn start_sidecar(app: AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     let handle = app.clone();
     std::thread::spawn(move || {
-        if wait_for_server(port, Duration::from_secs(30)).is_ok() {
-            if let Some(window) = handle.get_webview_window("main") {
-                let url = format!("http://127.0.0.1:{}/", port);
-                if let Ok(parsed) = url.parse() {
-                    let _ = window.navigate(parsed);
-                }
-            }
-        } else {
+        if wait_for_server(port, Duration::from_secs(30)).is_err() {
             eprintln!("[morris] sidecar never reached /api/health — exiting");
             handle.exit(1);
+            return;
         }
+        let Some(window) = handle.get_webview_window("main") else {
+            eprintln!("[morris] main window missing after sidecar ready");
+            return;
+        };
+        let url = format!("http://127.0.0.1:{}/", port);
+        match url.parse() {
+            Ok(parsed) => {
+                if let Err(e) = window.navigate(parsed) {
+                    eprintln!("[morris] window.navigate({}) failed: {}", url, e);
+                }
+            }
+            Err(e) => eprintln!("[morris] url parse failed for {}: {}", url, e),
+        }
+        // Give the webview a moment to render the new URL before showing the
+        // window, so the user doesn't briefly see a blank frame.
+        std::thread::sleep(Duration::from_millis(500));
+        if let Err(e) = window.show() {
+            eprintln!("[morris] window.show() failed: {}", e);
+        }
+        if let Err(e) = window.set_focus() {
+            eprintln!("[morris] window.set_focus() failed: {}", e);
+        }
+        eprintln!("[morris] webview navigated to {}", url);
     });
 
     Ok(())
