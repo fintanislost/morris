@@ -73,13 +73,17 @@ test.describe("TagInput Component", () => {
     await expect(page.getByRole("button", { name: "Remove birthday" })).toBeVisible();
   });
 
-  test("blur commits current input as a tag", async ({ page }) => {
+  test("blur abandons typed text when suggestField is active", async ({ page }) => {
+    // Theme Tags has `suggestField="themeTag"`, so blurring with a partial
+    // typed value should NOT commit a chip — matches ValueCombobox semantics.
+    // The legacy (no-suggestField) path still blur-commits; that branch is
+    // gated in TagInput's onBlur handler.
     const input = page.getByLabel("Theme Tags");
     await input.fill("autumn");
     // Click somewhere else to blur
     await page.getByLabel("Color Family").click();
 
-    await expect(page.getByRole("button", { name: "Remove autumn" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove autumn" })).not.toBeVisible();
   });
 
   test("placeholder disappears after first tag is added", async ({ page }) => {

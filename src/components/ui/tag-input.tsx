@@ -241,13 +241,14 @@ export function TagInput({
           if (suggestField) setOpen(true);
         }}
         onBlur={() => {
-          // Commit the current input on blur. When `suggestField` is set and
-          // the user clicks a listbox option, the option's `onMouseDown` calls
-          // `e.preventDefault()` which keeps the input focused — so `onBlur`
-          // never fires for that path and the option click wins. Outside
-          // clicks DO fire blur, which preserves the legacy blur-commits
-          // behaviour used by the plain (no-suggestField) tag input.
-          addTag(input);
+          // Commit the current input on blur for the legacy (no-suggestField)
+          // path — the `e2e/tag-input.spec.ts` "blur commits current input as
+          // a tag" test depends on this. When `suggestField` is set, blur-
+          // commit is surprising: a user who reads the suggestions and clicks
+          // away would get their partial text committed as an unwanted chip.
+          // Option clicks still work because `onMouseDown` calls
+          // `e.preventDefault()` and keeps the input focused.
+          if (!suggestField) addTag(input);
         }}
         {...(suggestField
           ? {
