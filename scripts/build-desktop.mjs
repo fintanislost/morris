@@ -40,18 +40,12 @@ const skipSidecarInstall =
 
 // Fetch the Node sidecar binary for the host platform before Tauri bundles.
 // Idempotent — the script short-circuits when the binary is already present
-// at the pinned version. A CI job targeting a different triple must invoke
-// scripts/fetch-node-sidecar.mjs itself before `pnpm tauri:build`, passing
-// --target explicitly.
-const fetchResult = spawnSync(
-  "node",
-  [path.join(__dirname, "fetch-node-sidecar.mjs")],
-  { stdio: "inherit", cwd: projectRoot, env: process.env },
-);
-if (fetchResult.status !== 0) {
-  console.error("[build-desktop] fetch-node-sidecar.mjs failed");
-  process.exit(fetchResult.status ?? 1);
-}
+// at the pinned version. `--skip-sidecar-install` below governs only the
+// npm-install step, not this fetch (the bundled Node must always exist for
+// the Tauri bundler to pick it up). A CI job targeting a different triple
+// must invoke scripts/fetch-node-sidecar.mjs itself before `pnpm tauri:build`,
+// passing --target explicitly.
+run("node", [path.join(__dirname, "fetch-node-sidecar.mjs")]);
 
 if (!skipBuild) {
   run("pnpm", ["build"]);
