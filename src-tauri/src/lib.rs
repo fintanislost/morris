@@ -19,7 +19,7 @@ use std::io::{Read, Write};
 #[cfg(not(debug_assertions))]
 use std::net::{SocketAddr, TcpListener, TcpStream};
 #[cfg(not(debug_assertions))]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(not(debug_assertions))]
 use std::process::{Command, Stdio};
 #[cfg(not(debug_assertions))]
@@ -29,6 +29,9 @@ use std::time::{Duration, Instant};
 use tauri::AppHandle;
 #[cfg(not(debug_assertions))]
 use tauri_plugin_shell::ShellExt;
+
+#[cfg(not(debug_assertions))]
+const SIDECAR_NAME: &str = "node";
 
 /// A running sidecar child process — either a plain OS process (dev escape
 /// hatch via `MORRIS_NODE_BIN`) or a Tauri-shell-managed bundled binary.
@@ -212,10 +215,10 @@ fn locate_node_override() -> Option<PathBuf> {
 
 #[cfg(not(debug_assertions))]
 fn spawn_via_process_command(
-    bin: &PathBuf,
-    server_js: &PathBuf,
-    db_path: &PathBuf,
-    uploads_dir: &PathBuf,
+    bin: &Path,
+    server_js: &Path,
+    db_path: &Path,
+    uploads_dir: &Path,
     port: u16,
 ) -> Result<SidecarChild, Box<dyn std::error::Error>> {
     let child = Command::new(bin)
@@ -238,14 +241,14 @@ fn spawn_via_process_command(
 #[cfg(not(debug_assertions))]
 fn spawn_via_tauri_shell(
     app: &AppHandle,
-    server_js: &PathBuf,
-    db_path: &PathBuf,
-    uploads_dir: &PathBuf,
+    server_js: &Path,
+    db_path: &Path,
+    uploads_dir: &Path,
     port: u16,
 ) -> Result<SidecarChild, Box<dyn std::error::Error>> {
     let cmd = app
         .shell()
-        .sidecar("node")
+        .sidecar(SIDECAR_NAME)
         .map_err(|e| format!("sidecar resolution failed: {}", e))?
         .arg(server_js.display().to_string())
         .env("DATABASE_URL", db_path.display().to_string())
@@ -253,9 +256,29 @@ fn spawn_via_tauri_shell(
         .env("MORRIS_AUTO_SEED", "1")
         .env("PORT", port.to_string())
         .env("HOSTNAME", "127.0.0.1");
-    let (_rx, child) = cmd
+    let (mut rx, child) = cmd
         .spawn()
         .map_err(|e| format!("sidecar spawn failed: {}", e))?;
+
+    // Drain the receiver so the sidecar's stdout/stderr pipe never fills.
+    // Without this drain, Node blocks on write once the buffer is full and the
+    // sidecar stalls. See tauri-apps/plugins-workspace#2152.
+    std::thread::spawn(move || {
+        use tauri_plugin_shell::process::CommandEvent;
+        while let Some(event) = rx.blocking_recv() {
+            match event {
+                CommandEvent::Stderr(bytes) => {
+                    eprintln!("[morris:node] {}", String::from_utf8_lossy(&bytes).trim_end());
+                }
+                CommandEvent::Error(err) => {
+                    eprintln!("[morris:node] error: {}", err);
+                }
+                // Stdout + Terminated + others are intentionally discarded.
+                _ => {}
+            }
+        }
+    });
+
     eprintln!("[morris] sidecar spawned via tauri-plugin-shell (bundled Node)");
     Ok(SidecarChild::TauriShell(child))
 }
