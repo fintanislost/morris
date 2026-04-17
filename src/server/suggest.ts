@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { item } from "@/lib/db/schema";
+import { item, sentimentEntry, storageLocation } from "@/lib/db/schema";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { fuzzyScore } from "@/lib/fuzzy-match";
 
@@ -11,6 +11,10 @@ export const SUGGEST_FIELDS = [
   "colorFamily",
   "colorName",
   "quantityUnit",
+  "themeTag",
+  "occasionTag",
+  "sentiment",
+  "locationName",
 ] as const;
 
 export type SuggestField = (typeof SUGGEST_FIELDS)[number];
@@ -27,6 +31,8 @@ function columnFor(field: SuggestField) {
       return item.colorName;
     case "quantityUnit":
       return item.quantityUnit;
+    default:
+      throw new Error(`columnFor: no item column for field "${field}"`);
   }
 }
 
@@ -75,6 +81,68 @@ export function rankSuggestions(
 }
 
 /**
+ * Expand a JSON-array column on item (e.g. theme_tags, occasion_tags) into
+ * (value, count) candidates. Uses raw SQL with json_each because Drizzle
+ * doesn't model that table-valued function directly. Column name is a closed
+ * enum, not user input; parameters are bound for user id.
+ */
+function tagCandidates(
+  column: "theme_tags" | "occasion_tags",
+): { value: string; count: number }[] {
+  const sqlText = `
+    SELECT value, COUNT(*) AS count
+    FROM item, json_each(item.${column})
+    WHERE item.user_id = ?
+      AND item.is_archived = 0
+      AND TRIM(value) <> ''
+    GROUP BY value
+  `;
+  return db.$client.prepare(sqlText).all(DEFAULT_USER_ID) as {
+    value: string;
+    count: number;
+  }[];
+}
+
+/**
+ * Distinct sentiment text across the user's non-archived items, counted by
+ * total usages. Joins sentimentEntry → item to scope to this user.
+ */
+function sentimentCandidates(): { value: string; count: number }[] {
+  const rows = db
+    .select({
+      value: sentimentEntry.textOriginal,
+      count: sql<number>`count(*)`.as("count"),
+    })
+    .from(sentimentEntry)
+    .innerJoin(item, eq(item.id, sentimentEntry.itemId))
+    .where(
+      and(
+        eq(item.userId, DEFAULT_USER_ID),
+        eq(item.isArchived, false),
+      ),
+    )
+    .groupBy(sentimentEntry.textOriginal)
+    .all();
+  return rows.map((r) => ({ value: r.value, count: r.count }));
+}
+
+/**
+ * Distinct storage-location names for this user.
+ */
+function locationCandidates(): { value: string; count: number }[] {
+  const rows = db
+    .select({
+      value: storageLocation.name,
+      count: sql<number>`count(*)`.as("count"),
+    })
+    .from(storageLocation)
+    .where(eq(storageLocation.userId, DEFAULT_USER_ID))
+    .groupBy(storageLocation.name)
+    .all();
+  return rows.map((r) => ({ value: r.value, count: r.count }));
+}
+
+/**
  * Return distinct, non-null, non-blank values for `field` across the user's
  * non-archived items, ranked against an optional query.
  */
@@ -83,27 +151,44 @@ export function suggestValues(
   q: string | undefined,
   limit = 10,
 ): Suggestion[] {
-  const col = columnFor(field);
-  const rows = db
-    .select({
-      value: col,
-      count: sql<number>`count(*)`.as("count"),
-    })
-    .from(item)
-    .where(
-      and(
-        eq(item.userId, DEFAULT_USER_ID),
-        eq(item.isArchived, false),
-        isNotNull(col),
-        ne(col, ""),
-      ),
-    )
-    .groupBy(col)
-    .all();
+  let candidates: { value: string; count: number }[];
 
-  const candidates = rows
-    .filter((r): r is { value: string; count: number } => r.value != null)
-    .map((r) => ({ value: r.value, count: r.count }));
+  switch (field) {
+    case "themeTag":
+      candidates = tagCandidates("theme_tags");
+      break;
+    case "occasionTag":
+      candidates = tagCandidates("occasion_tags");
+      break;
+    case "sentiment":
+      candidates = sentimentCandidates();
+      break;
+    case "locationName":
+      candidates = locationCandidates();
+      break;
+    default: {
+      const col = columnFor(field);
+      const rows = db
+        .select({
+          value: col,
+          count: sql<number>`count(*)`.as("count"),
+        })
+        .from(item)
+        .where(
+          and(
+            eq(item.userId, DEFAULT_USER_ID),
+            eq(item.isArchived, false),
+            isNotNull(col),
+            ne(col, ""),
+          ),
+        )
+        .groupBy(col)
+        .all();
+      candidates = rows
+        .filter((r): r is { value: string; count: number } => r.value != null)
+        .map((r) => ({ value: r.value, count: r.count }));
+    }
+  }
 
   return rankSuggestions(candidates, q, limit);
 }
