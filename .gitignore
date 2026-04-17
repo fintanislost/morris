@@ -63,6 +63,14 @@ data/morris-e2e.db*
 # typescript build info
 tsconfig.tsbuildinfo
 
+# Tauri
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+
+# Desktop build outputs
+.desktop-build/
+
 # misc
 *.tgz
 *.log
