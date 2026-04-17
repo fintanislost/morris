@@ -51,6 +51,10 @@ pnpm tauri:dev      # run Morris in a native window with hot reload
 pnpm tauri:build    # produce platform installers (.AppImage, .deb, .rpm, .dmg, .msi)
 ```
 
+**Linux note:** the desktop build defaults `WEBKIT_DISABLE_DMABUF_RENDERER=1` because WebKitGTK's DMA-BUF renderer fails to allocate GBM buffers on several Wayland + GPU-driver combinations and leaves the window blank. Export `WEBKIT_DISABLE_DMABUF_RENDERER=0` if you want to opt back into the accelerated path.
+
+**Arch Linux note:** AppImage bundling needs `APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=1 pnpm tauri:build` — Arch's `DT_RELR`-using shared libraries break the AppImage bundler's embedded `strip`. `.deb` / `.rpm` targets are unaffected.
+
 ## Scripts
 
 | Command | Description |
