@@ -4,18 +4,19 @@ import * as schema from "./schema";
 import path from "path";
 import fs from "fs";
 
-const dbPath = process.env.DATABASE_URL ?? "./data/morris.db";
-const dir = path.dirname(dbPath);
-if (!fs.existsSync(dir)) {
-  fs.mkdirSync(dir, { recursive: true });
-}
+export function seed(dbPathOverride?: string) {
+  const dbPath =
+    dbPathOverride ?? process.env.DATABASE_URL ?? "./data/morris.db";
+  const dir = path.dirname(dbPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
 
-const sqlite = new Database(dbPath);
-sqlite.pragma("journal_mode = WAL");
-sqlite.pragma("foreign_keys = ON");
-const db = drizzle(sqlite, { schema });
+  const sqlite = new Database(dbPath);
+  sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("foreign_keys = ON");
+  const db = drizzle(sqlite, { schema });
 
-function seed() {
   console.log("Seeding database...");
 
   // Create tables
@@ -437,4 +438,11 @@ function seed() {
   sqlite.close();
 }
 
-seed();
+// Run seed only when invoked directly (e.g. `tsx src/lib/db/seed.ts`)
+if (
+  typeof process !== "undefined" &&
+  process.argv[1] &&
+  import.meta.url === `file://${path.resolve(process.argv[1])}`
+) {
+  seed();
+}
