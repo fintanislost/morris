@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
+import { ValueCombobox } from "@/components/ui/value-combobox";
 import { PackagingScanModal, type PackagingResult } from "@/features/items/packaging-scan";
 import {
   ITEM_TYPES,
@@ -251,9 +252,10 @@ export function ItemForm({ initialData }: ItemFormProps) {
 
           <div className="space-y-2">
             <Label htmlFor="brand">Brand</Label>
-            <Input
+            <ValueCombobox
               id="brand"
               name="brand"
+              field="brand"
               defaultValue={initialData?.brand ?? ""}
               placeholder="e.g. Stampin' Up!"
             />
@@ -261,9 +263,10 @@ export function ItemForm({ initialData }: ItemFormProps) {
 
           <div className="space-y-2">
             <Label htmlFor="productLine">Product Line</Label>
-            <Input
+            <ValueCombobox
               id="productLine"
               name="productLine"
+              field="productLine"
               defaultValue={initialData?.productLine ?? ""}
               placeholder="e.g. Annual Catalog 2024"
             />
@@ -405,9 +408,10 @@ export function ItemForm({ initialData }: ItemFormProps) {
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="colorFamily">Color Family</Label>
-            <Input
+            <ValueCombobox
               id="colorFamily"
               name="colorFamily"
+              field="colorFamily"
               defaultValue={initialData?.colorFamily ?? ""}
               placeholder="e.g. pink, blue, neutral"
             />
@@ -415,9 +419,10 @@ export function ItemForm({ initialData }: ItemFormProps) {
 
           <div className="space-y-2">
             <Label htmlFor="colorName">Color Name</Label>
-            <Input
+            <ValueCombobox
               id="colorName"
               name="colorName"
+              field="colorName"
               defaultValue={initialData?.colorName ?? ""}
               placeholder="e.g. Blushing Bride"
             />
