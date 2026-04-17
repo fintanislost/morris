@@ -109,6 +109,20 @@ if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
   );
 
   // 2. Rebuild node_modules with npm in a flat layout.
+  //
+  // We force `npm_config_target` to the bundled Node version so that
+  // prebuild-install (used by native addons like better-sqlite3) fetches
+  // prebuilt binaries compiled for the exact NODE_MODULE_VERSION that the
+  // bundled runtime speaks. Without this, `npm install` runs under the HOST
+  // Node — which on a developer machine may be newer than 22.14.0 — and the
+  // fetched .node binary targets a different ABI, producing
+  //     Error: NODE_MODULE_VERSION XXX. This version of Node.js requires
+  //     NODE_MODULE_VERSION YYY.
+  // when the bundled sidecar tries to load it at runtime. CI hides this
+  // because actions/setup-node@v4 already pins Node 22.
+  //
+  // Keep this in sync with NODE_VERSION in scripts/fetch-node-sidecar.mjs.
+  const BUNDLED_NODE_VERSION = "22.14.0";
   const npmResult = spawnSync(
     "npm",
     [
@@ -120,7 +134,12 @@ if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
     {
       cwd: bundledDst,
       stdio: "inherit",
-      env: process.env,
+      env: {
+        ...process.env,
+        npm_config_target: BUNDLED_NODE_VERSION,
+        npm_config_runtime: "node",
+        npm_config_build_from_source: "false",
+      },
     },
   );
   if (npmResult.status !== 0) {
@@ -128,7 +147,7 @@ if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
     process.exit(npmResult.status ?? 1);
   }
   console.log(
-    "[build-desktop] installed production deps (flat layout) in src-tauri/bundled-server",
+    `[build-desktop] installed production deps (flat layout, native addons targeting Node ${BUNDLED_NODE_VERSION}) in src-tauri/bundled-server`,
   );
 }
 
