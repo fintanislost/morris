@@ -53,6 +53,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [sentimentFormKey, setSentimentFormKey] = useState(0);
+  const [submittingSentiment, setSubmittingSentiment] = useState(false);
   const [showRelForm, setShowRelForm] = useState(false);
   const [allItems, setAllItems] = useState<
     { id: string; name: string; brand: string | null }[]
@@ -352,19 +353,28 @@ export function ItemDetail({ itemId }: { itemId: string }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (submittingSentiment) return;
             const form = e.currentTarget;
             const data = new FormData(form);
             const text = ((data.get("sentiment") as string) ?? "").trim();
             const category = ((data.get("sentimentCategory") as string) ?? "").trim();
             if (!text) return;
-            await fetch(`/api/items/${itemId}/sentiments`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ text, category: category || undefined }),
-            });
-            form.reset();
-            setSentimentFormKey((k) => k + 1);
-            loadItem();
+            setSubmittingSentiment(true);
+            try {
+              const res = await fetch(`/api/items/${itemId}/sentiments`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text, category: category || undefined }),
+              });
+              if (!res.ok) return;
+              form.reset();
+              setSentimentFormKey((k) => k + 1);
+              loadItem();
+            } catch {
+              return;
+            } finally {
+              setSubmittingSentiment(false);
+            }
           }}
           className="flex gap-2 items-end mt-4"
         >
@@ -380,7 +390,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
           <div className="w-28">
             <Input name="sentimentCategory" placeholder="Category" />
           </div>
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" disabled={submittingSentiment}>
             Add
           </Button>
         </form>

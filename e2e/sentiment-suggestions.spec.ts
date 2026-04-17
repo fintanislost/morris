@@ -17,6 +17,8 @@ test.describe("Sentiment autocomplete", () => {
 
   test("selecting a suggestion fills the input then saves as an exact duplicate-text record", async ({ page }) => {
     await page.goto("/");
+    // Use Lovely Lattice (not Birthday Blooms) so "Happy Birthday!" isn't
+    // already applied — we want to verify cross-item sentiment suggestion.
     await page.getByRole("link", { name: /Lovely Lattice/i }).click();
     await page.waitForURL(/\/items\/itm_/);
 
