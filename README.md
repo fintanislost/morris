@@ -42,6 +42,15 @@ Open [http://localhost:3000](http://localhost:3000) to see Morris.
 
 The seed script creates a default user with sample stamp sets, dies, ink pads, cardstock, sentiments, storage locations, and a coordinating product relationship so you can explore the app immediately.
 
+## Desktop app
+
+Morris also ships as a native desktop app (Linux, macOS, Windows) via Tauri 2. See [docs/DESKTOP.md](docs/DESKTOP.md) for full build instructions and architecture notes.
+
+```bash
+pnpm tauri:dev      # run Morris in a native window with hot reload
+pnpm tauri:build    # produce platform installers (.AppImage, .deb, .rpm, .dmg, .msi)
+```
+
 ## Scripts
 
 | Command | Description |
