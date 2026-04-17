@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ValueCombobox } from "@/components/ui/value-combobox";
 import { SentimentOcrModal } from "@/features/items/sentiment-ocr";
 import {
   ITEM_TYPE_LABELS,
@@ -51,8 +52,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
   const router = useRouter();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sentimentText, setSentimentText] = useState("");
-  const [sentimentCategory, setSentimentCategory] = useState("");
+  const [sentimentFormKey, setSentimentFormKey] = useState(0);
   const [showRelForm, setShowRelForm] = useState(false);
   const [allItems, setAllItems] = useState<
     { id: string; name: string; brand: string | null }[]
@@ -79,24 +79,6 @@ export function ItemDetail({ itemId }: { itemId: string }) {
         setItem(null);
         setLoading(false);
       });
-  }
-
-  async function addSentiment(e: FormEvent) {
-    e.preventDefault();
-    if (!sentimentText.trim()) return;
-
-    await fetch(`/api/items/${itemId}/sentiments`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text: sentimentText,
-        category: sentimentCategory || undefined,
-      }),
-    });
-
-    setSentimentText("");
-    setSentimentCategory("");
-    loadItem();
   }
 
   async function removeSentiment(sentimentId: string) {
@@ -367,21 +349,36 @@ export function ItemDetail({ itemId }: { itemId: string }) {
           </div>
         )}
 
-        <form onSubmit={addSentiment} className="flex gap-2 items-end mt-4">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const data = new FormData(form);
+            const text = ((data.get("sentiment") as string) ?? "").trim();
+            const category = ((data.get("sentimentCategory") as string) ?? "").trim();
+            if (!text) return;
+            await fetch(`/api/items/${itemId}/sentiments`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ text, category: category || undefined }),
+            });
+            form.reset();
+            setSentimentFormKey((k) => k + 1);
+            loadItem();
+          }}
+          className="flex gap-2 items-end mt-4"
+        >
           <div className="flex-1">
-            <Input
+            <ValueCombobox
+              key={sentimentFormKey}
+              name="sentiment"
+              field="sentiment"
               placeholder="Add a sentiment phrase..."
-              value={sentimentText}
-              onChange={(e) => setSentimentText(e.target.value)}
-              className="font-serif italic"
+              inputClassName="font-serif italic"
             />
           </div>
           <div className="w-28">
-            <Input
-              placeholder="Category"
-              value={sentimentCategory}
-              onChange={(e) => setSentimentCategory(e.target.value)}
-            />
+            <Input name="sentimentCategory" placeholder="Category" />
           </div>
           <Button type="submit" size="sm">
             Add

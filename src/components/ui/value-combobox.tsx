@@ -24,8 +24,10 @@ export type ValueComboboxProps = {
   defaultValue?: string;
   /** Input placeholder. */
   placeholder?: string;
-  /** className for the wrapping input (matches <Input /> styling by default). */
+  /** className for the wrapping `<div>` (positioning, layout, etc.). */
   className?: string;
+  /** className merged onto the inner `<input>` (typography, etc.). */
+  inputClassName?: string;
   /** Allow free text when no suggestion matches exactly. Default: true. */
   allowCustom?: boolean;
 };
@@ -45,6 +47,7 @@ export function ValueCombobox({
   defaultValue = "",
   placeholder,
   className,
+  inputClassName,
   allowCustom = true,
 }: ValueComboboxProps) {
   const autoId = useId();
@@ -183,7 +186,10 @@ export function ValueCombobox({
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKey}
-        className="input-base flex h-10 w-full rounded-lg bg-warm-white px-3.5 py-2 text-sm text-espresso shadow-sm placeholder:text-stone focus-visible:outline-none"
+        className={cn(
+          "input-base flex h-10 w-full rounded-lg bg-warm-white px-3.5 py-2 text-sm text-espresso shadow-sm placeholder:text-stone focus-visible:outline-none",
+          inputClassName,
+        )}
       />
       {open && rows.length > 0 && (
         <ul
