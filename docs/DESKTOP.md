@@ -94,4 +94,4 @@ Follow-up optimization work: `--cpu/--os` filters on the sidecar `npm install`, 
 - Code signing not configured — desktop OSes warn on first launch.
 - Auto-updater not configured.
 - System `node` is required at runtime. Future work ships Node as a Tauri external binary so no host install is needed.
-- On Wayland you may see `Failed to create GBM buffer …` — harmless, WebKit renders anyway.
+- On Linux the app defaults `WEBKIT_DISABLE_DMABUF_RENDERER=1` because WebKitGTK's DMA-BUF renderer fails to allocate GBM buffers on several Wayland + GPU-driver combinations, leaving the window blank. Override by exporting `WEBKIT_DISABLE_DMABUF_RENDERER=0` if you want the accelerated path.
