@@ -21,18 +21,43 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 #[cfg(not(debug_assertions))]
 use std::path::PathBuf;
 #[cfg(not(debug_assertions))]
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 #[cfg(not(debug_assertions))]
 use std::time::{Duration, Instant};
 
 #[cfg(not(debug_assertions))]
 use tauri::AppHandle;
+#[cfg(not(debug_assertions))]
+use tauri_plugin_shell::ShellExt;
+
+/// A running sidecar child process — either a plain OS process (dev escape
+/// hatch via `MORRIS_NODE_BIN`) or a Tauri-shell-managed bundled binary.
+#[cfg(not(debug_assertions))]
+enum SidecarChild {
+    Process(std::process::Child),
+    TauriShell(tauri_plugin_shell::process::CommandChild),
+}
+
+#[cfg(not(debug_assertions))]
+impl SidecarChild {
+    fn kill(self) {
+        match self {
+            Self::Process(mut c) => {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+            Self::TauriShell(c) => {
+                let _ = c.kill();
+            }
+        }
+    }
+}
 
 /// Keeps the spawned sidecar child alive for the app's lifetime and kills it
 /// when Tauri drops managed state on shutdown.
 struct SidecarGuard {
     #[cfg(not(debug_assertions))]
-    child: Mutex<Option<Child>>,
+    child: Mutex<Option<SidecarChild>>,
     #[cfg(debug_assertions)]
     _placeholder: Mutex<()>,
 }
@@ -42,9 +67,8 @@ impl Drop for SidecarGuard {
         #[cfg(not(debug_assertions))]
         {
             if let Ok(mut guard) = self.child.lock() {
-                if let Some(mut child) = guard.take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                if let Some(child) = guard.take() {
+                    child.kill();
                 }
             }
         }
@@ -67,6 +91,7 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -123,18 +148,13 @@ fn start_sidecar(app: AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let port = listener.local_addr()?.port();
     drop(listener);
 
-    let node_bin = locate_node()?;
-
-    let child = Command::new(node_bin)
-        .arg(&server_js)
-        .env("DATABASE_URL", &db_path)
-        .env("UPLOADS_DIR", &uploads_dir)
-        .env("MORRIS_AUTO_SEED", "1")
-        .env("PORT", port.to_string())
-        .env("HOSTNAME", "127.0.0.1")
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .spawn()?;
+    // Spawn — either the dev/troubleshooting override path or the
+    // Tauri-bundled sidecar (default).
+    let child = if let Some(override_bin) = locate_node_override() {
+        spawn_via_process_command(&override_bin, &server_js, &db_path, &uploads_dir, port)?
+    } else {
+        spawn_via_tauri_shell(&app, &server_js, &db_path, &uploads_dir, port)?
+    };
 
     app.manage(SidecarGuard {
         child: Mutex::new(Some(child)),
@@ -175,18 +195,69 @@ fn start_sidecar(app: AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Resolve the `node` executable. Prefers `$MORRIS_NODE_BIN`; otherwise
-/// falls back to `node` on `PATH`. A future iteration can ship Node itself
-/// as an external Tauri binary; for now the host provides one.
+/// Dev/troubleshooting escape hatch: if `MORRIS_NODE_BIN` is set AND points
+/// at an existing file, return it. Otherwise return `None` so the caller
+/// falls back to the bundled Tauri sidecar.
 #[cfg(not(debug_assertions))]
-fn locate_node() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    if let Ok(override_path) = std::env::var("MORRIS_NODE_BIN") {
-        let p = PathBuf::from(override_path);
-        if p.exists() {
-            return Ok(p);
+fn locate_node_override() -> Option<PathBuf> {
+    std::env::var("MORRIS_NODE_BIN").ok().and_then(|p| {
+        let path = PathBuf::from(p);
+        if path.exists() {
+            Some(path)
+        } else {
+            None
         }
-    }
-    Ok(PathBuf::from("node"))
+    })
+}
+
+#[cfg(not(debug_assertions))]
+fn spawn_via_process_command(
+    bin: &PathBuf,
+    server_js: &PathBuf,
+    db_path: &PathBuf,
+    uploads_dir: &PathBuf,
+    port: u16,
+) -> Result<SidecarChild, Box<dyn std::error::Error>> {
+    let child = Command::new(bin)
+        .arg(server_js)
+        .env("DATABASE_URL", db_path)
+        .env("UPLOADS_DIR", uploads_dir)
+        .env("MORRIS_AUTO_SEED", "1")
+        .env("PORT", port.to_string())
+        .env("HOSTNAME", "127.0.0.1")
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .spawn()?;
+    eprintln!(
+        "[morris] sidecar spawned via MORRIS_NODE_BIN={}",
+        bin.display()
+    );
+    Ok(SidecarChild::Process(child))
+}
+
+#[cfg(not(debug_assertions))]
+fn spawn_via_tauri_shell(
+    app: &AppHandle,
+    server_js: &PathBuf,
+    db_path: &PathBuf,
+    uploads_dir: &PathBuf,
+    port: u16,
+) -> Result<SidecarChild, Box<dyn std::error::Error>> {
+    let cmd = app
+        .shell()
+        .sidecar("node")
+        .map_err(|e| format!("sidecar resolution failed: {}", e))?
+        .arg(server_js.display().to_string())
+        .env("DATABASE_URL", db_path.display().to_string())
+        .env("UPLOADS_DIR", uploads_dir.display().to_string())
+        .env("MORRIS_AUTO_SEED", "1")
+        .env("PORT", port.to_string())
+        .env("HOSTNAME", "127.0.0.1");
+    let (_rx, child) = cmd
+        .spawn()
+        .map_err(|e| format!("sidecar spawn failed: {}", e))?;
+    eprintln!("[morris] sidecar spawned via tauri-plugin-shell (bundled Node)");
+    Ok(SidecarChild::TauriShell(child))
 }
 
 #[cfg(not(debug_assertions))]
