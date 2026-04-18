@@ -55,6 +55,7 @@ public/uploads/*
 .playwright-mcp/
 screenshots/
 e2e/test-results/
+test-results/
 e2e/playwright-report/
 data/morris-e2e.db*
 
