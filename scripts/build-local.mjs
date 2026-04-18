@@ -110,7 +110,7 @@ function buildLinux() {
 }
 
 function buildWindowsPortable() {
-  console.log("\n=== [build-local] Windows x64 (portable ZIP) ===\n");
+  console.log("\n=== [build-local] Windows x64 (NSIS installer + portable ZIP) ===\n");
 
   // Platform-aware install for Windows addons
   rmSync(path.join(projectRoot, "src-tauri", "bundled-server"), {
@@ -128,23 +128,25 @@ function buildWindowsPortable() {
     { recursive: true, force: true },
   );
 
-  // Build with --no-bundle (NSIS/WiX bundlers unavailable on Linux)
-  run(
-    "pnpm",
-    [
-      "tauri",
-      "build",
-      "--runner",
-      "cargo-xwin",
-      "--target",
-      "x86_64-pc-windows-msvc",
-      "--no-bundle",
-    ],
-    {
-      MORRIS_TARGET_PLATFORM: "win32",
-      XWIN_ACCEPT_LICENSE: "1",
-    },
-  );
+  // Full Tauri build (no --no-bundle): produces app.exe + NSIS .exe installer.
+  // Requires `makensis.exe` on PATH — on Arch, install `nsis` from AUR
+  // (via yay) then symlink /usr/bin/makensis → ~/.local/bin/makensis.exe.
+  // Without NSIS the bundler step fails with "makensis.exe: No such file";
+  // in that case fall back to --no-bundle by setting MORRIS_SKIP_NSIS=1.
+  const skipNsis = process.env.MORRIS_SKIP_NSIS === "1";
+  const tauriArgs = [
+    "tauri",
+    "build",
+    "--runner",
+    "cargo-xwin",
+    "--target",
+    "x86_64-pc-windows-msvc",
+  ];
+  if (skipNsis) tauriArgs.push("--no-bundle");
+  run("pnpm", tauriArgs, {
+    MORRIS_TARGET_PLATFORM: "win32",
+    XWIN_ACCEPT_LICENSE: "1",
+  });
 
   const appExe = path.join(
     projectRoot,
@@ -169,12 +171,31 @@ function buildWindowsPortable() {
     }
   }
 
-  const portableDir = path.join(
+  const destDir = path.join(projectRoot, "dist", "windows");
+  rmSync(destDir, { recursive: true, force: true });
+  mkdirSync(destDir, { recursive: true });
+
+  // Stage the NSIS installer if it was produced.
+  const nsisDir = path.join(
     projectRoot,
-    "dist",
-    "windows",
-    "morris-portable",
+    "src-tauri",
+    "target",
+    "x86_64-pc-windows-msvc",
+    "release",
+    "bundle",
+    "nsis",
   );
+  if (!skipNsis && existsSync(nsisDir)) {
+    for (const f of readdirSync(nsisDir)) {
+      if (f.endsWith(".exe")) {
+        cpSync(path.join(nsisDir, f), path.join(destDir, f));
+        console.log(`[build-local] staged NSIS installer dist/windows/${f}`);
+      }
+    }
+  }
+
+  // Portable ZIP — kept alongside the installer as a no-install option.
+  const portableDir = path.join(destDir, "morris-portable");
   rmSync(portableDir, { recursive: true, force: true });
   mkdirSync(portableDir, { recursive: true });
 
