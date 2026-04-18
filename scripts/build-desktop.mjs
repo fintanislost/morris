@@ -38,6 +38,19 @@ const skipSidecarInstall =
   process.argv.includes("--skip-sidecar-install") ||
   process.env.MORRIS_SKIP_SIDECAR_INSTALL === "1";
 
+const targetPlatformIdx = process.argv.indexOf("--target-platform");
+const targetPlatform =
+  targetPlatformIdx >= 0
+    ? process.argv[targetPlatformIdx + 1]
+    : (process.env.MORRIS_TARGET_PLATFORM ?? process.platform);
+
+if (!["linux", "win32", "darwin"].includes(targetPlatform)) {
+  console.error(
+    `[build-desktop] --target-platform must be linux|win32|darwin, got "${targetPlatform}"`,
+  );
+  process.exit(1);
+}
+
 // Fetch the Node sidecar binary for the host platform before Tauri bundles.
 // Idempotent — the script short-circuits when the binary is already present
 // at the pinned version. `--skip-sidecar-install` below governs only the
@@ -139,6 +152,17 @@ if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
         npm_config_target: BUNDLED_NODE_VERSION,
         npm_config_runtime: "node",
         npm_config_build_from_source: "false",
+        // Two env names intentional: `npm_config_target_platform` /
+        // `_target_arch` are the knobs `node-gyp` reads, while
+        // `npm_config_platform` / `_arch` are what `prebuild-install`
+        // reads (see prebuild-install/rc.js). Setting both covers
+        // native addons that fall through either path. Without the
+        // prebuild-install pair, `better-sqlite3` silently returns a
+        // host-platform .node even when asked to cross-target.
+        npm_config_target_platform: targetPlatform,
+        npm_config_target_arch: "x64",
+        npm_config_platform: targetPlatform,
+        npm_config_arch: "x64",
       },
     },
   );
@@ -147,7 +171,7 @@ if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
     process.exit(npmResult.status ?? 1);
   }
   console.log(
-    `[build-desktop] installed production deps (flat layout, native addons targeting Node ${BUNDLED_NODE_VERSION}) in src-tauri/bundled-server`,
+    `[build-desktop] installed production deps (flat layout, native addons targeting Node ${BUNDLED_NODE_VERSION} / ${targetPlatform}-x64) in src-tauri/bundled-server`,
   );
 }
 
