@@ -69,7 +69,7 @@ test.describe("Import — image column", () => {
     };
     expect(result.imported).toBe(1);
     expect(result.errors.length).toBeGreaterThan(0);
-    expect(result.errors[0].message).toMatch(/image download failed/);
+    expect(result.errors[0].message).toMatch(/image import failed/);
 
     const items = (await (await request.get("/api/items")).json()) as ItemsResponse;
     const item = items.items.find((i) => i.name === "E2E Bad Image");
