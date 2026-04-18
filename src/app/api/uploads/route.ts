@@ -2,14 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { getUploadsDir } from "./_lib";
-
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
+import {
+  fetchImageToUploads,
+  ALLOWED_IMAGE_TYPES,
+  MAX_IMAGE_SIZE,
+} from "@/server/uploads";
 
 function ensureUploadsDir() {
   const dir = getUploadsDir();
@@ -29,6 +26,7 @@ function extensionForType(mimeType: string): string {
     "image/png": ".png",
     "image/webp": ".webp",
     "image/gif": ".gif",
+    "image/svg+xml": ".svg",
   };
   return map[mimeType] ?? ".jpg";
 }
@@ -50,52 +48,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
-
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeout);
-
-      if (!res.ok) {
-        return NextResponse.json(
-          { error: "Failed to download image" },
-          { status: 400 },
-        );
-      }
-
-      const type = res.headers.get("content-type")?.split(";")[0] ?? "";
-      if (!ALLOWED_TYPES.has(type)) {
-        return NextResponse.json(
-          { error: `Unsupported image type: ${type}. Allowed: JPEG, PNG, WebP, GIF` },
-          { status: 400 },
-        );
-      }
-
-      const buffer = Buffer.from(await res.arrayBuffer());
-      if (buffer.length > MAX_SIZE) {
-        return NextResponse.json(
-          { error: "Image exceeds 5MB limit" },
-          { status: 400 },
-        );
-      }
-
-      const filename = generateFilename(extensionForType(type));
-      fs.writeFileSync(path.join(getUploadsDir(), filename), buffer);
-
-      return NextResponse.json({ url: `/uploads/${filename}` }, { status: 201 });
-    } catch (e: any) {
-      if (e.name === "AbortError") {
-        return NextResponse.json(
-          { error: "Download timed out (10s limit)" },
-          { status: 400 },
-        );
-      }
+    const result = await fetchImageToUploads(url);
+    if (!result.ok) {
       return NextResponse.json(
-        { error: "Failed to download image" },
+        { error: `Failed to download image: ${result.error}` },
         { status: 400 },
       );
     }
+    return NextResponse.json({ url: result.path }, { status: 201 });
   }
 
   // ── Multipart form data → file upload ─────────────────────────
@@ -110,14 +70,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!ALLOWED_TYPES.has(file.type)) {
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
       return NextResponse.json(
-        { error: `Unsupported image type: ${file.type}. Allowed: JPEG, PNG, WebP, GIF` },
+        { error: `Unsupported image type: ${file.type}. Allowed: JPEG, PNG, WebP, GIF, SVG` },
         { status: 400 },
       );
     }
 
-    if (file.size > MAX_SIZE) {
+    if (file.size > MAX_IMAGE_SIZE) {
       return NextResponse.json(
         { error: "Image exceeds 5MB limit" },
         { status: 400 },
