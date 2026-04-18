@@ -84,6 +84,14 @@ if (existsSync(publicDst)) rmSync(publicDst, { recursive: true, force: true });
 cpSync(publicSrc, publicDst, { recursive: true });
 console.log("[build-desktop] copied public/ → .next/standalone/public");
 
+const drizzleSrc = path.join(projectRoot, "drizzle");
+const drizzleDst = path.join(standaloneDir, "drizzle");
+if (existsSync(drizzleSrc)) {
+  if (existsSync(drizzleDst)) rmSync(drizzleDst, { recursive: true, force: true });
+  cpSync(drizzleSrc, drizzleDst, { recursive: true });
+  console.log("[build-desktop] copied drizzle/ → .next/standalone/drizzle");
+}
+
 // Build the self-contained deployment into src-tauri/bundled-server/ so
 // Tauri's `bundle.resources` glob can ship it inside the app bundle.
 //
@@ -100,8 +108,8 @@ console.log("[build-desktop] copied public/ → .next/standalone/public");
 const bundledDst = path.join(projectRoot, "src-tauri", "bundled-server");
 
 if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
-  // Refresh server.js, package.json, .next/, public/ but leave node_modules.
-  for (const entry of ["server.js", "package.json", ".next", "public"]) {
+  // Refresh server.js, package.json, .next/, public/, drizzle/ but leave node_modules.
+  for (const entry of ["server.js", "package.json", ".next", "public", "drizzle"]) {
     const src = path.join(standaloneDir, entry);
     const dst = path.join(bundledDst, entry);
     if (!existsSync(src)) continue;
