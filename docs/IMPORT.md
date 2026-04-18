@@ -21,6 +21,7 @@ This document is both a human reference and a brief for a coding agent who's bee
 | `sku` | no | string, ≤100 | `null` | `sku`, `item number`, `product number`, `item_number` |
 | `barcode` | no | string, ≤100 | `null` | `barcode`, `upc`, `ean`, `isbn` |
 | `notes` | no | string, ≤2000 | `null` | `notes`, `note`, `description`, `comments` |
+| `image` (URL) | no | HTTP/HTTPS URL; downloaded at import time | `null` | `image`, `image url`, `image_url`, `imageurl`, `photo`, `picture` |
 | `colorFamily` | no | string, ≤100 | `null` | `color family`, `color`, `color_family`, `colorfamily` |
 | `colorName` | no | string, ≤100 | `null` | `color name`, `color_name`, `colorname` |
 | `quantityOwned` | no | number, ≥0 | `1` | `quantity`, `qty`, `count`, `quantity_owned`, `quantityowned` |
@@ -31,7 +32,39 @@ This document is both a human reference and a brief for a coding agent who's bee
 
 Ignored silently: any column whose header doesn't match an alias above. No error for extra columns.
 
-Not importable via CSV today (use the app UI instead): `primaryImageUrl`, `storageLocationId`, `cardFormatTags`, coordinating-product relationships, `quantityMode`.
+Not importable via CSV today (use the app UI instead): `storageLocationId`, `cardFormatTags`, coordinating-product relationships, `quantityMode`.
+
+## Image column
+
+The `image` column accepts an HTTP or HTTPS URL per row. During import,
+Morris downloads each image, saves it into the server's uploads
+directory, and records the local path (`/uploads/img_<hash>.<ext>`) in
+the item's `primary_image_url`.
+
+**Rules:**
+- URL must be `http://` or `https://`. File paths on the server are not
+  accepted — the importer runs behind a web POST, so server-local paths
+  would be meaningless.
+- Supported content types: `image/jpeg`, `image/png`, `image/webp`,
+  `image/gif`, `image/svg+xml`. Anything else is rejected.
+- 5 MB size cap per image.
+- 10-second timeout per request.
+- Private / signed-URL hosts are not handled — fetches are unauthenticated.
+
+**Failures are per-row, not whole-import.** If a single image URL is
+broken, times out, or violates a rule, that row's item is still
+imported, just with `primary_image_url = null`. The error shows up in
+the import response's `errors[]` array with the row number and reason.
+For agents: log these back to the user so they can re-run with fixed
+URLs, or attach images manually via the item-detail UI.
+
+**Example:**
+
+```csv
+name,item type,brand,image
+"Birthday Blooms","stamp_set","Stampin' Up!","https://cdn.example.com/birthday-blooms.jpg"
+"Basic Black",ink_pad,"Stampin' Up!","https://cdn.example.com/basic-black.png"
+```
 
 ## `itemType` enum — exact strings
 
@@ -94,7 +127,7 @@ You are helping a user convert arbitrary source data (messy spreadsheet, scraped
 - **Don't put commas inside unquoted fields.** If a value contains a comma, wrap the whole field in double quotes and escape embedded quotes as `""`.
 - **Don't fill `sentiments` for non-stamp-set items.** It's accepted by the parser but only makes sense for stamp sets and is wasted data elsewhere.
 - **Don't generate IDs.** Morris mints its own `itm_…` identifiers on insert.
-- **Don't include `primaryImageUrl`, `storageLocationId`, `cardFormatTags`, or relationships** in the CSV — the importer will ignore them. Images/locations are attached in the UI after import.
+- **Don't include `storageLocationId`, `cardFormatTags`, or relationships** in the CSV — the importer will ignore them. Locations are attached in the UI after import.
 
 ### Round-trip sanity check
 
