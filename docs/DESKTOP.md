@@ -105,6 +105,29 @@ users this is effectively daily.
 You can override the backup location with the `MORRIS_BACKUP_DIR` env
 var or disable backups entirely with `MORRIS_DISABLE_BACKUPS=1`.
 
+### Resetting the database
+
+To wipe Morris and start fresh (seed data will be regenerated on next
+launch):
+
+1. **Quit Morris.** SQLite holds a lock on the DB files while the app
+   is running; deleting them mid-flight can leave a stale WAL.
+2. **Delete the database files** from the app-data dir:
+   - Windows: `%APPDATA%\com.morris.app\morris.db`, `morris.db-shm`,
+     `morris.db-wal` (use File Explorer or
+     `del "%APPDATA%\com.morris.app\morris.db*"` in Command Prompt)
+   - Linux: `rm ~/.local/share/com.morris.app/morris.db*`
+   - macOS: `rm ~/Library/Application\ Support/com.morris.app/morris.db*`
+3. **Optionally delete `uploads/`** in the same dir to clear orphaned
+   images. Skip this step if you want to keep previously imported
+   images available for re-use.
+4. **Relaunch Morris.** The sidecar detects an empty DB and re-runs the
+   seed, giving you the sample stash and a default user.
+
+The `backups/` subdirectory is left untouched — if you change your
+mind, copy a recent `backups/morris-<timestamp>.db` back to `morris.db`
+before relaunching (see "Restoring from a backup" above).
+
 ## Size
 
 Current AppImage is ~220 MB. Biggest contributors:
