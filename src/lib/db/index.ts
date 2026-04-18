@@ -36,16 +36,16 @@ if (fs.existsSync(migrationsFolder)) {
 /**
  * Auto-seed on first launch for the desktop/Tauri build.
  *
- * Triggered only when MORRIS_AUTO_SEED=1 AND the `app_user` table does not
- * yet exist. Safe no-op for the web build (env var unset).
+ * Triggered only when MORRIS_AUTO_SEED=1 AND `app_user` is empty. Before
+ * migrations were wired we checked table *existence* here — but drizzle's
+ * migrate() now always creates the schema before this runs, so we check
+ * row count instead. Safe no-op for the web build (env var unset).
  */
 if (process.env.MORRIS_AUTO_SEED === "1") {
-  const tableCheck = sqlite
-    .prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name='app_user'",
-    )
-    .get();
-  if (!tableCheck) {
+  const userRow = sqlite
+    .prepare("SELECT COUNT(*) as n FROM app_user")
+    .get() as { n: number };
+  if (userRow.n === 0) {
     // Lazy require so we don't pull seed logic into the normal web runtime.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { seed } = require("./seed");
