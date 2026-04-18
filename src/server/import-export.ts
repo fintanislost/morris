@@ -14,7 +14,10 @@ import {
 import { eq, and } from "drizzle-orm";
 import { createItemSchema } from "@/lib/validations/item";
 import { normalizeSentiment } from "@/lib/validations/sentiment";
-import { fetchImageToUploads } from "./uploads";
+import {
+  decodeDataUriToUploads,
+  fetchImageToUploads,
+} from "./uploads";
 
 const DEFAULT_USER_ID = "user_default";
 
@@ -124,14 +127,19 @@ export async function importItemsFromCsv(
     const rawImage = mapped.primaryImageUrl;
     if (typeof rawImage === "string" && rawImage.trim().length > 0) {
       const trimmed = rawImage.trim();
-      const result = await fetchImageToUploads(trimmed);
+      const result = trimmed.startsWith("data:")
+        ? decodeDataUriToUploads(trimmed)
+        : await fetchImageToUploads(trimmed);
       if (result.ok) {
         mapped.primaryImageUrl = result.path;
       } else {
         mapped.primaryImageUrl = undefined;
+        // A data URI can be megabytes of base64; truncate in error output
+        // so errors[] stays readable.
+        const display = trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed;
         errors.push({
           row: rowNum,
-          message: `image download failed (${trimmed}): ${result.error}`,
+          message: `image import failed (${display}): ${result.error}`,
         });
       }
     }
