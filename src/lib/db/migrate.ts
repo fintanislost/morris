@@ -75,3 +75,22 @@ export function runMigrations(
   const db = drizzle(sqlite);
   migrate(db, { migrationsFolder });
 }
+
+/**
+ * Make sure a single-user Morris install has its `user_default` row. All
+ * inserts in `src/server/*` set `user_id = "user_default"` against a
+ * FOREIGN KEY to `app_user`; without this row a fresh install can't add
+ * anything (first `POST /api/items` returns 500 — "FOREIGN KEY constraint
+ * failed"). The full `seed.ts` flow also creates this row, but seed only
+ * runs when `MORRIS_AUTO_SEED=1`, which is desktop-only. Web / docker /
+ * `pnpm dev` installs need the bootstrap unconditionally.
+ *
+ * Idempotent via `INSERT OR IGNORE`. Safe to call on every startup.
+ */
+export function ensureDefaultUser(sqlite: Database.Database): void {
+  sqlite
+    .prepare(
+      "INSERT OR IGNORE INTO app_user (id, email, display_name) VALUES (?, ?, ?)",
+    )
+    .run("user_default", "user@local", "Default User");
+}

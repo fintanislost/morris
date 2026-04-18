@@ -3,7 +3,11 @@ import Database from "better-sqlite3";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { ensureBaselineStamp, runMigrations } from "@/lib/db/migrate";
+import {
+  ensureBaselineStamp,
+  ensureDefaultUser,
+  runMigrations,
+} from "@/lib/db/migrate";
 
 const migrationsFolder = path.resolve(__dirname, "../../../drizzle");
 
@@ -77,6 +81,66 @@ describe("runMigrations", () => {
         .prepare("SELECT COUNT(*) as c FROM __drizzle_migrations")
         .get() as { c: number };
       expect(n.c).toBe(1);
+      sqlite.close();
+    } finally {
+      fs.rmSync(p, { force: true });
+    }
+  });
+});
+
+describe("ensureDefaultUser", () => {
+  it("creates user_default on a fresh DB", () => {
+    const p = tmpdb();
+    try {
+      const sqlite = new Database(p);
+      runMigrations(sqlite, migrationsFolder);
+      ensureDefaultUser(sqlite);
+      const row = sqlite
+        .prepare("SELECT id FROM app_user WHERE id=?")
+        .get("user_default");
+      expect(row).toBeDefined();
+      sqlite.close();
+    } finally {
+      fs.rmSync(p, { force: true });
+    }
+  });
+
+  it("is idempotent — calling twice keeps exactly one row", () => {
+    const p = tmpdb();
+    try {
+      const sqlite = new Database(p);
+      runMigrations(sqlite, migrationsFolder);
+      ensureDefaultUser(sqlite);
+      ensureDefaultUser(sqlite);
+      const n = sqlite
+        .prepare("SELECT COUNT(*) as c FROM app_user WHERE id=?")
+        .get("user_default") as { c: number };
+      expect(n.c).toBe(1);
+      sqlite.close();
+    } finally {
+      fs.rmSync(p, { force: true });
+    }
+  });
+
+  it("regression: fresh install can insert items without FK violation", () => {
+    // Reproduces the "fresh install cannot add stash items" bug: without
+    // ensureDefaultUser, this INSERT would throw
+    // "SqliteError: FOREIGN KEY constraint failed".
+    const p = tmpdb();
+    try {
+      const sqlite = new Database(p);
+      sqlite.pragma("foreign_keys = ON");
+      runMigrations(sqlite, migrationsFolder);
+      ensureDefaultUser(sqlite);
+      sqlite
+        .prepare(
+          "INSERT INTO item (id, user_id, item_type, name) VALUES (?, ?, ?, ?)",
+        )
+        .run("itm_test", "user_default", "stamp_set", "Fresh Install Test");
+      const row = sqlite
+        .prepare("SELECT name FROM item WHERE id=?")
+        .get("itm_test") as { name: string };
+      expect(row.name).toBe("Fresh Install Test");
       sqlite.close();
     } finally {
       fs.rmSync(p, { force: true });

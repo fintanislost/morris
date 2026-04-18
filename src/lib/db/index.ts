@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
-import { runMigrations } from "./migrate";
+import { runMigrations, ensureDefaultUser } from "./migrate";
 import { startDailyBackups } from "./backup";
 import path from "path";
 import fs from "fs";
@@ -33,6 +33,12 @@ if (fs.existsSync(migrationsFolder)) {
     `[db] migrations folder not found at ${migrationsFolder}; skipping`,
   );
 }
+
+// Bootstrap the single `user_default` row every startup so fresh web /
+// docker / `pnpm dev` installs can insert items without hitting the FK
+// constraint. Idempotent; full sample-data seed is a separate flow
+// gated by MORRIS_AUTO_SEED.
+ensureDefaultUser(sqlite);
 
 /**
  * Auto-seed on first launch for the desktop/Tauri build.
