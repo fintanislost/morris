@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
 import { runMigrations } from "./migrate";
+import { startDailyBackups } from "./backup";
 import path from "path";
 import fs from "fs";
 
@@ -51,6 +52,21 @@ if (process.env.MORRIS_AUTO_SEED === "1") {
     const { seed } = require("./seed");
     seed(dbPath);
   }
+}
+
+/**
+ * Daily-at-most backup of morris.db into <app-data-dir>/backups/.
+ * Scheduler only runs while the server is up — weekly users get weekly
+ * backups, not daily. Documented caveat in docs/DESKTOP.md.
+ */
+const backupDir =
+  process.env.MORRIS_BACKUP_DIR
+  ?? path.join(path.dirname(dbPath), "backups");
+if (
+  process.env.NODE_ENV !== "test"
+  && process.env.MORRIS_DISABLE_BACKUPS !== "1"
+) {
+  startDailyBackups({ dbPath, backupDir, sqlite });
 }
 
 export const db = drizzle(sqlite, { schema });
