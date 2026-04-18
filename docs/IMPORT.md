@@ -42,9 +42,10 @@ directory, and records the local path (`/uploads/img_<hash>.<ext>`) in
 the item's `primary_image_url`.
 
 **Rules:**
-- URL must be `http://` or `https://`. File paths on the server are not
-  accepted — the importer runs behind a web POST, so server-local paths
-  would be meaningless.
+- URL must be `http://` or `https://`, **or** a base64 data URI of the
+  form `data:image/<type>;base64,<payload>`. File paths on the server
+  are not accepted — the importer runs behind a web POST, so
+  server-local paths would be meaningless.
 - Supported content types: `image/jpeg`, `image/png`, `image/webp`,
   `image/gif`, `image/svg+xml`. Anything else is rejected.
 - 5 MB size cap per image.
@@ -65,6 +66,27 @@ name,item type,brand,image
 "Birthday Blooms","stamp_set","Stampin' Up!","https://cdn.example.com/birthday-blooms.jpg"
 "Basic Black",ink_pad,"Stampin' Up!","https://cdn.example.com/basic-black.png"
 ```
+
+### Data URIs for inline image bytes
+
+When an agent already has image bytes in hand (from a scrape, a document
+extraction, etc.), embedding them directly in the CSV is simpler than
+pre-uploading. Format:
+
+```csv
+name,item type,image
+"Inline Image","stamp_set","data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."
+```
+
+The importer recognises the `data:` prefix, decodes the base64 payload,
+and writes the bytes to the uploads directory with the appropriate
+extension for the content type.
+
+**Tradeoffs:**
+
+- **CSV file size grows.** Base64 expands bytes by ~33%. A batch of 100 items with 1 MB images each produces a ~130 MB CSV. Fine for agent pipelines, not fine for Excel or Google Sheets — those will truncate or choke on cells longer than ~32k characters. Data-URI CSVs are agent-authored, not human-edited.
+- **Memory during import.** `papaparse` loads the whole CSV into memory during parse; very large data-URI-heavy CSVs (200 MB+) will push Node's heap. Split into batches if that matters.
+- **Per-row failure semantics unchanged.** Malformed data URI, unsupported content type, or oversize payload produce the same `errors[]` entry shape; the item still imports with `primary_image_url = null`.
 
 ## `itemType` enum — exact strings
 
