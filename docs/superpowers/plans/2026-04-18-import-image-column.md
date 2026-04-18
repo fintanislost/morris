@@ -26,7 +26,7 @@ item row saved with primary_image_url = returned path (or null)
 
 `fetchImageToUploads` is the same download flow already used by the `POST /api/uploads` route for the item-form's "paste a URL" box. Extracting it from the route into a reusable helper is Task 1.
 
-**Tech Stack:** no new dependencies. Node's built-in `fetch` + `AbortController`, `fs.writeFileSync`, `crypto.randomUUID`. E2E uses the test server's own static assets as image sources (no network dependency).
+**Tech Stack:** no new dependencies. Node's built-in `fetch` + `AbortController`, `fs.writeFileSync`, `crypto.randomUUID`. E2E uses the test server's own static assets AND one real external URL (`upload.wikimedia.org`) as image sources — the latter is gated so CI without egress can skip it.
 
 **Branch:** `feat/import-image-column` (already cut off `main`).
 
@@ -39,8 +39,12 @@ item row saved with primary_image_url = returned path (or null)
 - HTTP / HTTPS URLs fetched server-side during import
 - Failures (bad URL, timeout, wrong content type, too large) reported in the import result's `errors[]` — item is still created, just without an image
 - Shared `fetchImageToUploads(url)` helper used by both the import path and the existing single-image `POST /api/uploads` route (refactor with no behaviour change for the existing callers)
+- **Expand the shared allow-list to include `image/svg+xml`** (safe because Morris renders images via `<img src>`, which disables embedded `<script>` in SVG). Extension mapping: `.svg`. This widens support for the POST /api/uploads single-image path too.
 - Update `docs/IMPORT.md` — drop the "not importable via CSV today" line for `primaryImageUrl`, add a dedicated section describing the `image` column and per-row error semantics
-- E2E test that imports a CSV referencing a local-server asset URL (`/assets/morris.png`) and asserts the created item ends up with a `/uploads/...` `primary_image_url`
+- E2E tests:
+  1. CSV referencing a local-server asset URL (`/assets/morris.png`) → happy path with no network dependency
+  2. CSV referencing a bad hostname → graceful degradation asserted (item imports with null image, error surfaced)
+  3. **CSV referencing a real external URL (`https://upload.wikimedia.org/wikipedia/commons/b/b0/Claude_AI_symbol.svg`)** → proves the full outbound fetch path. Gated by `MORRIS_E2E_SKIP_EXTERNAL=1` env so CI runners without egress can skip it without hiding the test from local runs.
 
 **Out of scope:**
 - Local-file-path column (`imagePath` pointing at a server-side file) — nobody's asked for it; importer is a web POST so server-side paths have no meaning for most users. Revisit if asked.
@@ -94,6 +98,7 @@ export const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
   "image/webp",
   "image/gif",
+  "image/svg+xml",
 ]);
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
 const FETCH_TIMEOUT_MS = 10_000;
@@ -103,6 +108,7 @@ const EXT_FOR_TYPE: Record<string, string> = {
   "image/png": ".png",
   "image/webp": ".webp",
   "image/gif": ".gif",
+  "image/svg+xml": ".svg",
 };
 
 function randFilename(ext: string): string {
@@ -361,7 +367,7 @@ directory, and records the local path in the item's `primary_image_url`.
 
 **Rules:**
 - URL must be `http://` or `https://`. File paths on the server are not accepted — the importer runs behind a web POST, so server-local paths would be meaningless.
-- Supported content types: `image/jpeg`, `image/png`, `image/webp`, `image/gif`. Anything else is rejected.
+- Supported content types: `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/svg+xml`. Anything else is rejected.
 - 5 MB size cap per image.
 - 10-second timeout per request.
 - Private / signed-URL hosts are not handled — fetches are unauthenticated.
@@ -480,6 +486,49 @@ test.describe("Import — image column", () => {
     expect(item).toBeDefined();
     expect(item!.primaryImageUrl).toBeNull();
   });
+
+  // Real external URL — proves the full outbound fetch path works end-to-end.
+  // Gate with MORRIS_E2E_SKIP_EXTERNAL=1 for CI runners / environments
+  // without outbound network access.
+  const skipExternal = process.env.MORRIS_E2E_SKIP_EXTERNAL === "1";
+  test.skip(skipExternal, "external-network test skipped via MORRIS_E2E_SKIP_EXTERNAL=1");
+
+  test("imports from a real external URL (Wikimedia SVG)", async ({ request }) => {
+    const externalUrl =
+      "https://upload.wikimedia.org/wikipedia/commons/b/b0/Claude_AI_symbol.svg";
+    const csv =
+      "name,item type,image\n"
+      + `"E2E External Image","stamp_set","${externalUrl}"\n`;
+
+    const res = await request.post("/api/import/csv", {
+      multipart: {
+        file: {
+          name: "external-image.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from(csv),
+        },
+      },
+    });
+    expect(res.ok()).toBe(true);
+    const result = await res.json();
+    expect(result.imported).toBe(1);
+    expect(result.errors).toEqual([]);
+
+    const items = await (await request.get("/api/items")).json();
+    const item = (items.items as Array<{ name: string; primaryImageUrl: string | null }>)
+      .find((i) => i.name === "E2E External Image");
+    expect(item).toBeDefined();
+    // Wikimedia serves image/svg+xml; we map that to .svg.
+    expect(item!.primaryImageUrl).toMatch(/^\/uploads\/img_[a-f0-9]{16}\.svg$/);
+
+    // Issue a GET through the uploads streaming route to prove the fetched
+    // bytes land somewhere the browser can retrieve.
+    const fetched = await request.get(item!.primaryImageUrl!);
+    expect(fetched.ok()).toBe(true);
+    expect(fetched.headers()["content-type"]).toMatch(/svg/);
+    const body = await fetched.text();
+    expect(body).toContain("<svg");
+  });
 });
 ```
 
@@ -492,9 +541,11 @@ rm -f data/morris-e2e.db*
 pnpm test:e2e import-image-column
 ```
 
-Expected: 2 passing.
+Expected: 3 passing when network-connected; 2 passing + 1 skipped when running with `MORRIS_E2E_SKIP_EXTERNAL=1`.
 
 If the test spec's `baseURL` lookup breaks (private Playwright API), replace with a hardcoded `"http://127.0.0.1:3000"` — the e2e config runs the dev server there.
+
+**Verify the GET-through-uploads leg works.** The third test issues a GET against `/uploads/<filename>` after import and asserts the bytes come back with `image/svg+xml`. That rounds out the import: it proves the fetched image is servable, not just stored.
 
 ### Step 3: Full e2e regression check
 
@@ -503,7 +554,8 @@ rm -f data/morris-e2e.db*
 pnpm test:e2e
 ```
 
-Expected: prior 194 + 2 new = **196 passing**.
+Expected (with network): prior 194 + 3 new = **197 passing**.
+Expected (with `MORRIS_E2E_SKIP_EXTERNAL=1`): 194 + 2 new + 1 skipped = **196 passing, 1 skipped**.
 
 ### Step 4: Commit
 
