@@ -51,6 +51,12 @@ pnpm tauri:dev      # run Morris in a native window with hot reload
 pnpm tauri:build    # build a self-contained installer for the host platform
 ```
 
+For a local build producing Linux `.AppImage` / `.deb` / `.rpm` plus a Windows portable ZIP (`morris.exe` + runtime, extract-and-run), see [docs/LOCAL-BUILD.md](docs/LOCAL-BUILD.md):
+
+```bash
+pnpm build:local
+```
+
 ## Scripts
 
 | Command | Description |

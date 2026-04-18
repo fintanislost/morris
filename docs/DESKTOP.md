@@ -99,4 +99,9 @@ Follow-up optimization work: `--cpu/--os` filters on the sidecar `npm install`, 
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml`, which builds Windows / macOS / Linux installers and attaches them to a **draft** GitHub release. Review the draft before publishing.
 
+For a local build without CI (Linux installers + Windows portable ZIP),
+see [docs/LOCAL-BUILD.md](LOCAL-BUILD.md). Local Windows output is a
+portable ZIP rather than a `.msi` — the CI pipeline on a real Windows
+runner is the way to produce true installers.
+
 See [docs/RELEASING.md](RELEASING.md) for the cut-a-release runbook.
