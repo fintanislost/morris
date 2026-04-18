@@ -14,6 +14,7 @@ import {
 import { eq, and } from "drizzle-orm";
 import { createItemSchema } from "@/lib/validations/item";
 import { normalizeSentiment } from "@/lib/validations/sentiment";
+import { fetchImageToUploads } from "./uploads";
 
 const DEFAULT_USER_ID = "user_default";
 
@@ -33,6 +34,14 @@ const COLUMN_ALIASES: Record<string, string[]> = {
   quantityUnit: ["unit", "quantity_unit", "quantityunit"],
   themeTags: ["theme tags", "themes", "theme_tags", "themetags"],
   occasionTags: ["occasion tags", "occasions", "occasion_tags", "occasiontags"],
+  primaryImageUrl: [
+    "image",
+    "image url",
+    "image_url",
+    "imageurl",
+    "photo",
+    "picture",
+  ],
 };
 
 export function autoDetectMapping(headers: string[]): Record<string, string> {
@@ -61,10 +70,10 @@ export type ImportResult = {
   errors: ImportError[];
 };
 
-export function importItemsFromCsv(
+export async function importItemsFromCsv(
   csvText: string,
   fieldMapping: Record<string, string>,
-): ImportResult {
+): Promise<ImportResult> {
   const parsed = Papa.parse(csvText, {
     header: true,
     skipEmptyLines: true,
@@ -106,6 +115,25 @@ export function importItemsFromCsv(
         message: `Invalid item type "${mapped.itemType}". Valid types: ${ITEM_TYPES.join(", ")}`,
       });
       continue;
+    }
+
+    // If the CSV supplied an image URL, fetch it and replace with the local
+    // /uploads/... path that Morris will serve. Row-level failures (bad URL,
+    // timeout, wrong content type, size over 5MB) are surfaced in errors[]
+    // and the item is still created without an image.
+    const rawImage = mapped.primaryImageUrl;
+    if (typeof rawImage === "string" && rawImage.trim().length > 0) {
+      const trimmed = rawImage.trim();
+      const result = await fetchImageToUploads(trimmed);
+      if (result.ok) {
+        mapped.primaryImageUrl = result.path;
+      } else {
+        mapped.primaryImageUrl = undefined;
+        errors.push({
+          row: rowNum,
+          message: `image download failed (${trimmed}): ${result.error}`,
+        });
+      }
     }
 
     // Validate against schema

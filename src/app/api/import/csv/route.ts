@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       mapping = autoDetectMapping(headers);
     }
 
-    const result = importItemsFromCsv(csvText, mapping);
+    const result = await importItemsFromCsv(csvText, mapping);
     return NextResponse.json(result);
   }
 
