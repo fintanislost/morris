@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
+import { runMigrations } from "./migrate";
 import path from "path";
 import fs from "fs";
 
@@ -15,6 +16,22 @@ if (!fs.existsSync(dir)) {
 const sqlite = new Database(dbPath);
 sqlite.pragma("journal_mode = WAL");
 sqlite.pragma("foreign_keys = ON");
+
+/**
+ * Run drizzle migrations so an existing install with an older schema
+ * upgrades cleanly. The migration runner also stamps pre-migration DBs
+ * (created before migrations were wired) as "0000 already applied" so
+ * the CREATE TABLE statements don't collide.
+ */
+const migrationsFolder =
+  process.env.MORRIS_MIGRATIONS_DIR ?? path.join(process.cwd(), "drizzle");
+if (fs.existsSync(migrationsFolder)) {
+  runMigrations(sqlite, migrationsFolder);
+} else {
+  console.warn(
+    `[db] migrations folder not found at ${migrationsFolder}; skipping`,
+  );
+}
 
 /**
  * Auto-seed on first launch for the desktop/Tauri build.
