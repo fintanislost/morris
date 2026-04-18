@@ -18,7 +18,16 @@ rustup target add x86_64-pc-windows-msvc
 # ~/.cache/cargo-xwin/ (one-time, accept the license with
 # XWIN_ACCEPT_LICENSE=1).
 cargo install cargo-xwin --locked
+
+# NSIS — for the Windows .exe installer. Arch: install from AUR.
+yay -S nsis   # or `paru -S nsis` / manual AUR build
+# Tauri's bundler specifically looks for `makensis.exe`; symlink it:
+ln -sf /usr/bin/makensis ~/.local/bin/makensis.exe
+# (requires ~/.local/bin on PATH)
 ```
+
+If you'd rather skip NSIS and only produce the portable ZIP, set
+`MORRIS_SKIP_NSIS=1` — the Windows build falls back to `--no-bundle`.
 
 System packages assumed present:
 - Linux build deps (already required for `pnpm tauri:build`): `webkit2gtk-4.1`,
@@ -49,19 +58,34 @@ first Windows run.
 - `morris-X.Y.Z-1.x86_64.rpm` — Fedora / openSUSE
 
 **Windows** (`dist/windows/`):
-- `morris-X.Y.Z-win-x64-portable.zip` — the shippable archive
+- `morris_X.Y.Z_x64-setup.exe` — NSIS installer (if NSIS is on PATH)
+- `morris-X.Y.Z-win-x64-portable.zip` — extract-and-run archive
 - `morris-portable/` — the unzipped tree (for inspection only; the ZIP
   is the thing you distribute)
 
-## Using the Windows portable build
+## Using the Windows output
 
-1. Copy `morris-X.Y.Z-win-x64-portable.zip` to a Windows x64 machine.
-2. Extract it anywhere (e.g., `C:\Users\<you>\Desktop\morris\`).
+### NSIS installer (`morris_X.Y.Z_x64-setup.exe`)
+
+1. Copy to a Windows x64 machine.
+2. Double-click the `.exe`. Windows SmartScreen will warn ("Unknown
+   Publisher") since it isn't code-signed — click "More info" → "Run
+   anyway".
+3. Installer lands the app in `%ProgramFiles%\Morris\` (or wherever the
+   user points it), creates a Start Menu shortcut.
+
+### Portable ZIP (`morris-X.Y.Z-win-x64-portable.zip`)
+
+1. Copy to a Windows x64 machine.
+2. Extract anywhere (e.g., `C:\Users\<you>\Desktop\morris\`).
 3. Double-click `run-morris.bat` inside the extracted folder.
 
 The `.bat` sets `MORRIS_NODE_BIN` to the bundled `node.exe` next to it
 and then launches `morris.exe`. The main Tauri binary picks that up via
-its existing env-var escape hatch in `src-tauri/src/lib.rs`.
+its existing env-var escape hatch in `src-tauri/src/lib.rs`. The
+installed NSIS version doesn't need this — Tauri's sidecar API finds
+`node.exe` alongside `morris.exe` in the install directory by
+convention.
 
 ### WebView2 requirement
 
@@ -78,16 +102,17 @@ First launch creates the user's data under `%APPDATA%\com.morris.app\`:
 
 ## Known limitations
 
-- **No Windows installer** (`.msi` / `.exe` setup). Tauri's NSIS and WiX
-  bundlers require `makensis.exe` and the WiX .NET tool, neither of
-  which is on a typical Linux dev machine. The portable ZIP is the
-  primary local-build deliverable. If you need a real installer, the
-  GitHub Actions release pipeline (`.github/workflows/release.yml`)
-  produces one on `windows-latest` — cut a tag per
-  [docs/RELEASING.md](RELEASING.md).
+- **No `.msi` installer.** Tauri's WiX bundler needs the `wix` .NET
+  tool (`dotnet tool install --global wix`) which in turn needs the
+  .NET SDK. We ship the NSIS `.exe` installer instead; it's the
+  Windows default for unsigned apps anyway. The CI release pipeline
+  (`.github/workflows/release.yml`) produces `.msi` when run on a real
+  Windows runner — cut a tag per [docs/RELEASING.md](RELEASING.md) if
+  you need it.
 - **No code signing.** Windows SmartScreen shows "Unknown Publisher"
-  on first launch. Users click "More info" → "Run anyway".
-- **No auto-updater.** Ship a new ZIP per version.
+  on first launch of either the installer or `morris.exe` from the
+  portable ZIP. Users click "More info" → "Run anyway".
+- **No auto-updater.** Ship a new installer / ZIP per version.
 - **macOS not supported.** Cross-compiling to Apple SDKs from Linux
   isn't legal; use a Mac directly, or CI.
 
@@ -114,6 +139,13 @@ Windows x64 prebuild on the better-sqlite3 npm tarball's
 Re-run the build with `--accept-license` once, or set
 `XWIN_ACCEPT_LICENSE=1` and delete `~/.cache/cargo-xwin/` to force a
 fresh SDK download.
+
+**Tauri bundler errors `failed to run command makensis.exe`.**
+NSIS isn't on PATH or the `.exe`-suffixed symlink is missing. Install
+NSIS from AUR (`yay -S nsis`) and then:
+`ln -sf /usr/bin/makensis ~/.local/bin/makensis.exe`. Alternately
+set `MORRIS_SKIP_NSIS=1` to skip the installer step and ship only the
+portable ZIP.
 
 ## Fallback: Windows VM (if cargo-xwin ever breaks irrecoverably)
 
