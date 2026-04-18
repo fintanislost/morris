@@ -1,8 +1,9 @@
 # Releasing Morris Desktop
 
 Morris releases are cut by pushing a `v*` git tag. GitHub Actions
-(`.github/workflows/release.yml`) builds native installers for Windows,
-macOS (arm64 + x64), and Linux, then uploads them to a **draft** release.
+(`.github/workflows/release.yml`) builds native installers for Windows
+and Linux, then uploads them to a **draft** release. macOS builds are
+temporarily disabled (see "Known caveats" below).
 
 ## Cutting a release
 
@@ -19,7 +20,6 @@ it finishes (~15–25 min):
 1. Open the draft release under the GitHub "Releases" tab.
 2. Verify all expected artifacts are attached:
    - `morris_X.Y.Z_x64-setup.exe` and `morris_X.Y.Z_x64_en-US.msi` (Windows)
-   - `Morris_X.Y.Z_aarch64.dmg`, `Morris_X.Y.Z_x64.dmg` (macOS)
    - `morris_X.Y.Z_amd64.AppImage`, `morris_X.Y.Z_amd64.deb` (Linux)
 3. Smoke-test at least the Windows `.msi` on a clean VM or test machine.
 4. Edit the release notes (the workflow seeds a stub — replace with
@@ -28,10 +28,14 @@ it finishes (~15–25 min):
 
 ## Known caveats
 
+- **macOS builds are disabled in CI.** macOS runners cost 10× Linux minutes on
+  GitHub's free tier, so mac builds are commented out of the matrix until a
+  Mac test device + code-signing certs are available. A contributor with a
+  Mac can still run `pnpm tauri:build` locally to produce a `.dmg`.
 - **Code signing is not wired.** Windows will show "Unknown Publisher" and
-  SmartScreen warning on first launch. macOS will show "unidentified developer".
-  Users can bypass via right-click → Open. Fixing this requires buying certs
-  and wiring them into the workflow — tracked as follow-up.
+  SmartScreen warning on first launch. Users can bypass via right-click →
+  Open. Fixing this requires buying certs and wiring them into the
+  workflow — tracked as follow-up.
 - **No auto-updater.** End users have to download new installers manually
   for now.
 - The Node sidecar version is pinned in `scripts/fetch-node-sidecar.mjs`
