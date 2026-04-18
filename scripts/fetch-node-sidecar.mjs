@@ -77,11 +77,29 @@ async function download(url, dest) {
 }
 
 function extractArchive(archive, member, outPath) {
-  // tar handles both .tar.xz and .zip (Windows 10+ ships a native tar that supports zip).
   const tmp = path.join(tmpdir(), `morris-node-${Date.now()}`);
   mkdirSync(tmp, { recursive: true });
-  const res = spawnSync("tar", ["-xf", archive, "-C", tmp, member], { stdio: "inherit" });
-  if (res.status !== 0) throw new Error(`tar extraction failed: ${archive}`);
+
+  const isZip = archive.toLowerCase().endsWith(".zip");
+  let res;
+  if (isZip) {
+    // Prefer bsdtar (handles both .tar.xz and .zip; present as `tar` on Windows
+    // and on macOS — but on Linux GNU tar can't read zip). Fall back to unzip.
+    if (hasCommand("bsdtar")) {
+      res = spawnSync("bsdtar", ["-xf", archive, "-C", tmp, member], { stdio: "inherit" });
+    } else if (hasCommand("unzip")) {
+      res = spawnSync("unzip", ["-q", archive, member, "-d", tmp], { stdio: "inherit" });
+    } else {
+      throw new Error(
+        `No zip extraction tool found. Install bsdtar or unzip.`,
+      );
+    }
+  } else {
+    // .tar.xz — GNU tar handles this on Linux; bsdtar handles it elsewhere.
+    res = spawnSync("tar", ["-xf", archive, "-C", tmp, member], { stdio: "inherit" });
+  }
+  if (res.status !== 0) throw new Error(`extraction failed: ${archive}`);
+
   const extracted = path.join(tmp, member);
   if (!existsSync(extracted)) throw new Error(`Archive member missing: ${extracted}`);
   // Preserve exec bits — tar usually does, but be explicit.
@@ -90,6 +108,14 @@ function extractArchive(archive, member, outPath) {
   // Cross-platform move with EXDEV fallback (cross-device on Windows CI).
   moveFile(extracted, outPath);
   rmSync(tmp, { recursive: true, force: true });
+}
+
+function hasCommand(cmd) {
+  // `command -v` is POSIX; `where` is Windows.
+  const probe = process.platform === "win32"
+    ? spawnSync("where", [cmd], { stdio: "ignore" })
+    : spawnSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore" });
+  return probe.status === 0;
 }
 
 async function main() {
