@@ -10,6 +10,7 @@ export default defineConfig({
       "node_modules/**",
       "src-tauri/**",
       ".next/**",
+      "dist/**",
     ],
   },
   resolve: {
