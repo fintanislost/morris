@@ -73,6 +73,9 @@ src-tauri/bundled-server/
 # Desktop build outputs
 .desktop-build/
 
+# Local build outputs
+dist/
+
 # misc
 *.tgz
 *.log

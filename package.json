@@ -22,6 +22,9 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "build:desktop": "node scripts/build-desktop.mjs",
+    "build:local": "node scripts/build-local.mjs",
+    "build:local:linux": "node scripts/build-local.mjs --only-linux",
+    "build:local:windows": "node scripts/build-local.mjs --only-windows",
     "fetch:node-sidecar": "node scripts/fetch-node-sidecar.mjs"
   },
   "dependencies": {
