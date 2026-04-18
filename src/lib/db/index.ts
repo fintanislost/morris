@@ -34,12 +34,6 @@ if (fs.existsSync(migrationsFolder)) {
   );
 }
 
-// Bootstrap the single `user_default` row every startup so fresh web /
-// docker / `pnpm dev` installs can insert items without hitting the FK
-// constraint. Idempotent; full sample-data seed is a separate flow
-// gated by MORRIS_AUTO_SEED.
-ensureDefaultUser(sqlite);
-
 /**
  * Auto-seed on first launch for the desktop/Tauri build.
  *
@@ -59,6 +53,13 @@ if (process.env.MORRIS_AUTO_SEED === "1") {
     seed(dbPath);
   }
 }
+
+// Bootstrap the `user_default` row every startup so fresh web / docker /
+// `pnpm dev` installs can insert items without hitting a FK constraint.
+// Placed AFTER the seed gate: on desktop where MORRIS_AUTO_SEED=1, seed
+// already creates user_default and this no-ops; on web where seed is
+// skipped, this ensures the minimal row needed for any insert to succeed.
+ensureDefaultUser(sqlite);
 
 /**
  * Daily-at-most backup of morris.db into <app-data-dir>/backups/.
