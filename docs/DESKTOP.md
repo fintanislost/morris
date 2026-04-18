@@ -78,6 +78,33 @@ Override the whole root for a portable / test instance:
 XDG_DATA_HOME=/tmp/morris-test ./morris_0.1.0_amd64.AppImage
 ```
 
+### Backups
+
+While Morris is running, a background task checks every hour and, at most
+once every 24h, writes a fresh copy of the SQLite database alongside the
+main `morris.db`:
+
+- Linux: `$XDG_DATA_HOME/com.morris.app/backups/morris-<timestamp>.db`
+- macOS: `~/Library/Application Support/com.morris.app/backups/morris-<timestamp>.db`
+- Windows: `%APPDATA%\com.morris.app\backups\morris-<timestamp>.db`
+
+The 14 most recent backups are retained; older ones are pruned
+automatically.
+
+**Important:** the scheduler only runs while the app is open. If you open
+Morris once a week, you'll get weekly backups, not daily. For heavier
+users this is effectively daily.
+
+**Restoring from a backup** (manual today — a UI button is a follow-up):
+
+1. Quit Morris.
+2. Rename `morris.db` → `morris.db.broken` inside the app-data dir.
+3. Copy `backups/morris-<timestamp>.db` → `morris.db`.
+4. Relaunch Morris.
+
+You can override the backup location with the `MORRIS_BACKUP_DIR` env
+var or disable backups entirely with `MORRIS_DISABLE_BACKUPS=1`.
+
 ## Size
 
 Current AppImage is ~220 MB. Biggest contributors:

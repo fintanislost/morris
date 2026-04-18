@@ -28,6 +28,11 @@ it finishes (~15–25 min):
 
 ## Known caveats
 
+- **User-data safety:** Drizzle migrations run on every app start against
+  the existing `morris.db`. Schema changes in new versions apply cleanly;
+  user data is preserved. Automatic daily backups live in
+  `<app-data>/backups/` — see [docs/DESKTOP.md](DESKTOP.md) for restore
+  procedure.
 - **macOS builds are disabled in CI.** macOS runners cost 10× Linux minutes on
   GitHub's free tier, so mac builds are commented out of the matrix until a
   Mac test device + code-signing certs are available. A contributor with a
