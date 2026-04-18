@@ -24,7 +24,8 @@ data/
 *.db-shm
 
 # drizzle
-drizzle/meta/
+# NOTE: meta/ MUST be tracked — drizzle-kit reads _journal.json + snapshots
+# to know which migrations have been generated.
 
 # debug
 npm-debug.log*
