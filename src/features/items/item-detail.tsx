@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +62,16 @@ export function ItemDetail({ itemId }: { itemId: string }) {
   const [relTargetId, setRelTargetId] = useState("");
   const [relType, setRelType] = useState<string>("");
   const [showOcrModal, setShowOcrModal] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setLightboxOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxOpen]);
 
   useEffect(() => {
     loadItem();
@@ -180,14 +191,65 @@ export function ItemDetail({ itemId }: { itemId: string }) {
 
       {/* ── Image ─────────────────────────────────────── */}
       {item.primaryImageUrl && (
-        <div className="rounded-xl overflow-hidden border border-rule shadow-card">
+        <button
+          type="button"
+          onClick={() => setLightboxOpen(true)}
+          aria-label={`View ${item.name} full size`}
+          data-testid="item-image-thumb"
+          className="group relative block w-full rounded-xl overflow-hidden border border-rule shadow-card bg-linen/40 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/60"
+        >
           <img
             src={item.primaryImageUrl}
             alt={item.name}
-            className="w-full max-h-64 object-cover"
+            className="w-full max-h-[480px] object-contain mx-auto"
           />
-        </div>
+          <span className="absolute top-3 right-3 rounded-full bg-espresso/70 text-warm-white p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 3h6v6" />
+              <path d="M9 21H3v-6" />
+              <path d="m21 3-7 7" />
+              <path d="m3 21 7-7" />
+            </svg>
+          </span>
+        </button>
       )}
+
+      {lightboxOpen &&
+        item.primaryImageUrl &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${item.name} full-size image`}
+            data-testid="item-image-lightbox"
+            onClick={() => setLightboxOpen(false)}
+            style={{ zIndex: 9999 }}
+            className="fixed inset-0 flex items-center justify-center bg-espresso/80 backdrop-blur-sm p-6 cursor-zoom-out"
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxOpen(false);
+              }}
+              aria-label="Close"
+              className="absolute top-4 right-4 rounded-full bg-espresso/50 text-warm-white/90 hover:text-warm-white p-2 cursor-pointer"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+            <img
+              src={item.primaryImageUrl}
+              alt={item.name}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-full object-contain rounded-lg shadow-elevated cursor-auto"
+            />
+          </div>,
+          document.body,
+        )}
 
       {/* ── Header ────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-6">

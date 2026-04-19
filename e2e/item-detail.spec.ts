@@ -70,6 +70,59 @@ test.describe("Item Detail Page", () => {
     await expect(page).toHaveURL("/");
   });
 
+  test("image thumbnail uses object-contain (not squished)", async ({ page }) => {
+    // The detail view must show the full image without cropping — the grid
+    // uses object-cover for thumbnails, but the detail page must preserve
+    // aspect ratio so stamps/stencils are fully visible.
+    await page.goto(`/items/${SEED_ITEMS.trimmer.id}`);
+    const img = page.locator('[data-testid="item-image-thumb"] img');
+    await expect(img).toBeVisible();
+    await expect(img).toHaveClass(/object-contain/);
+  });
+
+  test("clicking image opens lightbox, Escape + close button + backdrop dismiss", async ({
+    page,
+  }) => {
+    await page.goto(`/items/${SEED_ITEMS.trimmer.id}`);
+    const thumb = page.locator('[data-testid="item-image-thumb"]');
+
+    // Open via click
+    await thumb.click();
+    let lightbox = page.locator('[data-testid="item-image-lightbox"]');
+    await expect(lightbox).toBeVisible();
+
+    // Close via Escape
+    await page.keyboard.press("Escape");
+    await expect(lightbox).toBeHidden();
+
+    // Reopen and close via X button
+    await thumb.click();
+    lightbox = page.locator('[data-testid="item-image-lightbox"]');
+    await expect(lightbox).toBeVisible();
+    await lightbox.getByRole("button", { name: "Close" }).click();
+    await expect(lightbox).toBeHidden();
+
+    // Reopen and close by clicking the backdrop (outside the image)
+    await thumb.click();
+    lightbox = page.locator('[data-testid="item-image-lightbox"]');
+    await expect(lightbox).toBeVisible();
+    // Click near the top-left corner — firmly on the backdrop, not the image.
+    await lightbox.click({ position: { x: 10, y: 10 } });
+    await expect(lightbox).toBeHidden();
+  });
+
+  test("clicking the lightbox image itself does not close it", async ({
+    page,
+  }) => {
+    await page.goto(`/items/${SEED_ITEMS.trimmer.id}`);
+    await page.locator('[data-testid="item-image-thumb"]').click();
+    const lightbox = page.locator('[data-testid="item-image-lightbox"]');
+    await expect(lightbox).toBeVisible();
+    // The enlarged image stops propagation so the backdrop onClick doesn't fire.
+    await lightbox.locator("img").click();
+    await expect(lightbox).toBeVisible();
+  });
+
   test("Edit button navigates to edit page", async ({ page }) => {
     await page.goto(`/items/${SEED_ITEMS.birthdayBlooms.id}`);
     await page.getByRole("button", { name: "Edit" }).click();
