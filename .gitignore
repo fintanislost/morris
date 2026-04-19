@@ -81,3 +81,6 @@ dist/
 # misc
 *.tgz
 *.log
+
+# local planning scratchpad — Claude proposals, triage notes, etc.
+todo/
