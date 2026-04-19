@@ -25,6 +25,9 @@ const MATCH_CHIP_STYLES: Record<string, string> = {
   name: "bg-sage-soft text-sage",
   brand: "bg-sage-soft text-sage",
   product_line: "bg-sage-soft text-sage",
+  notes: "bg-linen text-walnut",
+  sku: "bg-linen text-walnut font-mono",
+  barcode: "bg-linen text-walnut font-mono",
   location: "bg-amber-soft text-walnut",
   tag: "bg-linen text-walnut",
   color: "bg-blush text-terracotta-deep",
@@ -71,7 +74,8 @@ export function SearchPage() {
           Search Your Stash
         </h1>
         <p className="mt-2 text-sm text-clay">
-          Find items by name, brand, sentiment text, location, or color.
+          Find items by name, brand, notes, sentiment text, SKU, barcode,
+          location, or color.
         </p>
       </div>
 

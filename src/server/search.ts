@@ -12,10 +12,36 @@ import { normalizeSentiment } from "@/lib/validations/sentiment";
 const DEFAULT_USER_ID = "user_default";
 
 export type MatchReason = {
-  type: "name" | "brand" | "product_line" | "sentiment" | "location" | "tag" | "color";
+  type:
+    | "name"
+    | "brand"
+    | "product_line"
+    | "sentiment"
+    | "location"
+    | "tag"
+    | "color"
+    | "notes"
+    | "sku"
+    | "barcode";
   field: string;
   value: string;
 };
+
+/**
+ * Extract a ~80-char window around the first case-insensitive match so the
+ * match chip stays readable even when the notes field is long. Adds a
+ * leading/trailing ellipsis when the window is a substring of the original.
+ */
+function extractSnippet(text: string, query: string, windowSize = 80): string {
+  const lower = text.toLowerCase();
+  const idx = lower.indexOf(query.toLowerCase());
+  if (idx === -1) return text.length > windowSize ? `${text.slice(0, windowSize)}…` : text;
+  const half = Math.floor((windowSize - query.length) / 2);
+  const start = Math.max(0, idx - half);
+  const end = Math.min(text.length, idx + query.length + half);
+  const slice = text.slice(start, end);
+  return `${start > 0 ? "…" : ""}${slice}${end < text.length ? "…" : ""}`;
+}
 
 export type SearchResult = {
   id: string;
@@ -37,7 +63,7 @@ export function search(
   const normalizedQuery = query.toLowerCase().trim();
   const pattern = `%${normalizedQuery}%`;
 
-  // 1. Find items matching by name, brand, or product line
+  // 1. Find items matching by name, brand, product line, notes, sku, barcode
   const directMatches = db
     .select()
     .from(item)
@@ -49,6 +75,9 @@ export function search(
           like(item.name, pattern),
           like(item.brand, pattern),
           like(item.productLine, pattern),
+          like(item.notes, pattern),
+          like(item.sku, pattern),
+          like(item.barcode, pattern),
         ),
       ),
     )
@@ -183,6 +212,23 @@ export function search(
         type: "product_line",
         field: "Product Line",
         value: row.productLine,
+      });
+    }
+    if (row.notes?.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({
+        type: "notes",
+        field: "Notes",
+        value: extractSnippet(row.notes, normalizedQuery),
+      });
+    }
+    if (row.sku?.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({ type: "sku", field: "SKU", value: row.sku });
+    }
+    if (row.barcode?.toLowerCase().includes(normalizedQuery)) {
+      matchReasons.push({
+        type: "barcode",
+        field: "Barcode",
+        value: row.barcode,
       });
     }
 

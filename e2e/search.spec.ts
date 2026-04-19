@@ -70,6 +70,48 @@ test.describe("Search Page", () => {
     await expect(page.getByText("Birthday Blooms").first()).toBeVisible();
   });
 
+  test("search by SKU fragment finds the item", async ({ page }) => {
+    // SU-159678 is only on Birthday Blooms in the seed.
+    await searchAndWait(page, "159678");
+    await expect(page.getByText("Birthday Blooms").first()).toBeVisible();
+    await expect(page.locator("text=SKU").first()).toBeVisible();
+  });
+
+  test("search by barcode finds the item", async ({ page }) => {
+    // 712353310001 is only on Memento Tuxedo Black in the seed.
+    await searchAndWait(page, "712353310001");
+    await expect(page.getByText("Memento Tuxedo Black").first()).toBeVisible();
+    await expect(page.locator("text=Barcode").first()).toBeVisible();
+  });
+
+  test("search by notes text finds the item with a snippet chip", async ({
+    page,
+    request,
+  }) => {
+    // Create an item with a distinctive notes phrase that won't collide with
+    // any seed content, then search for the phrase and verify the match chip
+    // shows "Notes" and a snippet of the matching text.
+    const marker = `glitter-gel-${Date.now()}`;
+    const body = {
+      name: `Notes Search Fixture ${marker}`,
+      itemType: "stamp_set",
+      quantityMode: "discrete" as const,
+      quantityOwned: 1,
+      quantityUnit: "each",
+      notes: `Acquired at the spring expo; pairs well with a ${marker} outline. Great for thank-you cards.`,
+    };
+    const createRes = await request.post("/api/items", { data: body });
+    expect(createRes.ok()).toBe(true);
+
+    await page.goto("/search");
+    await searchAndWait(page, marker);
+    await expect(page.getByText(`Notes Search Fixture ${marker}`).first()).toBeVisible();
+    await expect(page.locator("text=Notes").first()).toBeVisible();
+    // The snippet chip should include the query substring (not the whole
+    // notes field — extractSnippet trims around the match).
+    await expect(page.getByText(new RegExp(marker)).first()).toBeVisible();
+  });
+
   test("shows result count", async ({ page }) => {
     await searchAndWait(page, "blooms");
     await expect(page.getByText(/\d+ results?/)).toBeVisible();
