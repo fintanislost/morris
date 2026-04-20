@@ -6,6 +6,12 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# tauri-action creates/updates a GitHub Release and uploads the built
+# installers — both require contents:write on the GITHUB_TOKEN. The
+# default since 2023 is contents:read only, so declare it explicitly.
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
