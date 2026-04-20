@@ -22,12 +22,23 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
 
+// On Windows, pnpm/npm/node-gyp etc. install as .cmd/.bat shims. Node ≥20
+// refuses to spawn those without shell:true (CVE-2024-27980 hardening), and
+// the spawn attempt surfaces as `result.error` with a null status — silently
+// exiting 1 unless we print it. `shell:true` is harmless on POSIX.
+const WIN = process.platform === "win32";
+
 function run(cmd, args) {
   const result = spawnSync(cmd, args, {
     cwd: projectRoot,
     stdio: "inherit",
     env: process.env,
+    shell: WIN,
   });
+  if (result.error) {
+    console.error(`[build-desktop] failed to spawn \`${cmd}\`:`, result.error);
+    process.exit(1);
+  }
   if (result.status !== 0) {
     process.exit(result.status ?? 1);
   }
@@ -155,6 +166,7 @@ if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
     {
       cwd: bundledDst,
       stdio: "inherit",
+      shell: WIN,
       env: {
         ...process.env,
         npm_config_target: BUNDLED_NODE_VERSION,
@@ -174,6 +186,10 @@ if (skipSidecarInstall && existsSync(path.join(bundledDst, "node_modules"))) {
       },
     },
   );
+  if (npmResult.error) {
+    console.error("[build-desktop] failed to spawn `npm`:", npmResult.error);
+    process.exit(1);
+  }
   if (npmResult.status !== 0) {
     console.error("[build-desktop] npm install failed in bundled-server");
     process.exit(npmResult.status ?? 1);
