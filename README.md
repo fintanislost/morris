@@ -191,30 +191,6 @@ curl http://localhost:3000/api/export/full.json > backup.json
 
 Or use the "Backup JSON" button on the stash page.
 
-## Roadmap
-
-All MVP milestones are complete:
-
-- [x] Core data model and migrations
-- [x] Item CRUD for card-making item types
-- [x] Sentiment search with match reasons
-- [x] Storage locations (nested)
-- [x] Coordinating product relationships
-- [x] Project planning (Available / Reserved / Missing)
-- [x] Shopping mode and duplicate checks
-- [x] CSV/JSON import/export
-- [x] Accessibility and hardening
-
-## Contributing
-
-Morris is open source. Contributions are welcome.
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes with tests
-4. Ensure `pnpm typecheck && pnpm test && pnpm test:e2e && pnpm build` all pass
-5. Open a pull request
-
 ## License
 
 MIT
